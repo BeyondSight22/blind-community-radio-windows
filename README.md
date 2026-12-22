@@ -6,12 +6,18 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.7 — installer wizard (Welcome, Installing with
-progress, Finish offering Launch now or Close), clean uninstall
-that stops the running app and closes itself, and published
-SHA256 checksums. The chat client is unchanged from v0.1.6.
+Version 0.1.8 — slice 1 shape and words: sections in a menu
+(never places), Radio and Podcasts (Radio holds All Abilities
+Gospel; Podcasts holds Ability Corner; Live Host Chat lives
+under Radio and Podcasts), Prayer Requests as its own section
+(test request form distinguished from the real Connect form),
+one play/stop toggle on every player, balance step explained
+in words with no immersive rest note, and Listening Updates
+fetched from the same website source with retries and plain
+failure words, never blank. Installer verified to add Start
+Menu and Desktop shortcuts.
 
-## The places
+## The sections
 
 - **Listen** — the station, one press deep. Plays
   https://listen.blindcommunityradio.org/live (the server falls
@@ -20,8 +26,8 @@ SHA256 checksums. The chat client is unchanged from v0.1.6.
   https://listen.blindcommunityradio.org/title.json about every
   20 seconds; an empty title shows resting words, and a failed
   check keeps the last true title.
-- **Shows** — Ability Corner episodes and All Abilities Gospel
-  broadcasts, read from the station's show pages, each with audio,
+- **Radio and Podcasts** — Radio: All Abilities Gospel
+  broadcasts. Podcasts: Ability Corner episodes. read from the station's show pages, each with audio,
   captions, and full written words. A summary appears on an
   episode only when one exists in the podcast feed
   (feed.xml) — currently only a hand-written summary counts;
@@ -34,7 +40,7 @@ SHA256 checksums. The chat client is unchanged from v0.1.6.
   times.
 - **Listening Updates** — the Various Abilities Listening Updates
   page as a native readable screen, fetched from the website.
-- **Live Host Chat** — slices 1–3, state, door, messages, and
+- **Live Host Chat** (under Radio and Podcasts) — slices 1–3, state, door, messages, and
   requests, plus the stub-to-live switch (v0.1.6). Settings
   carries one Chat source setting, Stub (the default) or Live
   station, and an editable live base address (default
@@ -72,11 +78,10 @@ SHA256 checksums. The chat client is unchanged from v0.1.6.
   is open, even while chat is closed and without joining;
   private by default, with a plain ask before may-be-aired is
   set yes, and confirmation echoed in the person's own terms.
-  When requests are closed the refusal names the Connect form
-  below as the any-time prayer road. The test button announces
+  When requests are closed the refusal names the Prayer Requests section as the any-time prayer road. The test button announces
   which example is showing and what to try in it. No fake
-  room. Below the test form, clearly distinguished, the screen
-  still carries the station's real Connect prayer form,
+  room. In the Prayer Requests section, clearly distinguished,
+  the station's real Connect prayer form sits after the test form,
   posting to the same endpoint the Connect page uses.
 - **Birthdays** — native form posting to the same endpoint the
   Connect page birthday form uses (name to announce, birthday,

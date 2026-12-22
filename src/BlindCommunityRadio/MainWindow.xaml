@@ -19,8 +19,8 @@
                    FontSize="20" Margin="0,0,0,8"
                    AutomationProperties.Name="Blind Community Radio" />
 
-        <ListBox Grid.Row="1" Grid.Column="0" x:Name="PlacesList"
-                 AutomationProperties.Name="Places"
+        <ListBox Grid.Row="1" Grid.Column="0" x:Name="SectionsList"
+                 AutomationProperties.Name="Sections, menu"
                  Margin="0,0,12,0" />
 
         <Grid Grid.Row="1" Grid.Column="1">
@@ -39,25 +39,25 @@
                            Text="The station, one press deep. Between programs the stream carries the station's own words, so it is never just silent. Live words are not here yet; when the station's text track lands, they will join here. Until then, your device's Live Captions can help, and the recorded shows carry captions and full written words." />
             </StackPanel>
 
-            <!-- Shows -->
-            <Grid x:Name="ShowsPanel" Visibility="Collapsed">
+            <!-- Radio and Podcasts -->
+            <Grid x:Name="RadioPanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Text="Shows" FontSize="16" Margin="0,0,0,8"
-                           AutomationProperties.Name="Shows" />
-                <ListBox Grid.Row="1" x:Name="ShowsList"
-                         AutomationProperties.Name="Shows and episodes" />
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8,0,8">
+                <TextBlock Grid.Row="0" Text="Radio and Podcasts" FontSize="16" Margin="0,0,0,8"
+                           AutomationProperties.Name="Radio and Podcasts" />
+                <ListBox Grid.Row="1" x:Name="RadioNavList" Height="96" Margin="0,0,0,8"
+                         AutomationProperties.Name="Radio and Podcasts menu" />
+                <ListBox Grid.Row="2" x:Name="ShowsList"
+                         AutomationProperties.Name="Episodes" />
+                <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,8">
                     <Button x:Name="PlayEpisodeButton" Content="Play episode"
                             AutomationProperties.Name="Play episode"
                             Padding="12,6" Margin="0,0,8,0" Click="PlayEpisodeButton_Click" />
-                    <Button x:Name="StopEpisodeButton" Content="Stop"
-                            AutomationProperties.Name="Stop episode"
-                            Padding="12,6" Margin="0,0,8,0" Click="StopButton_Click" />
                     <Button x:Name="ReadWordsButton" Content="Read the words"
                             AutomationProperties.Name="Read the full written words"
                             Padding="12,6" Margin="0,0,8,0" Click="ReadWordsButton_Click" />
@@ -65,7 +65,7 @@
                             AutomationProperties.Name="Read captions"
                             Padding="12,6" Click="ReadCaptionsButton_Click" />
                 </StackPanel>
-                <TextBox Grid.Row="3" x:Name="EpisodeTextBox" IsReadOnly="True"
+                <TextBox Grid.Row="4" x:Name="EpisodeTextBox" IsReadOnly="True"
                          TextWrapping="Wrap" AcceptsReturn="True"
                          VerticalScrollBarVisibility="Auto"
                          AutomationProperties.Name="Episode summary and words" />
@@ -105,12 +105,16 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Text="Live Host Chat" FontSize="16" Margin="0,0,0,8"
-                           AutomationProperties.Name="Live Host Chat" />
+                <TextBlock Grid.Row="0" Text="Live Host Chat, under Radio and Podcasts" FontSize="16" Margin="0,0,0,8"
+                           AutomationProperties.Name="Live Host Chat, under Radio and Podcasts" />
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
+                        <Button x:Name="BackToRadioButton" Content="Back to Radio and Podcasts"
+                                AutomationProperties.Name="Back to Radio and Podcasts"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="BackToRadioButton_Click" />
                         <TextBlock x:Name="ChatIntroText" TextWrapping="Wrap" Margin="0,0,0,12"
-                                   Text="Live host chat is not live yet. The studio side is still being built, so this screen runs on test examples only, plainly labeled, and nothing you do here reaches the studio, and messages here are test examples only. The chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer and song requests have their own switch, separate from chat, private by default and aired only when the sender says they may. Prayer always has the Connect door below. The prayer and song request form on this screen is a test example only; the Connect prayer form further down is the real any-time prayer road to the studio." />
+                                   Text="Live host chat is not live yet. The studio side is still being built, so this screen runs on test examples only, plainly labeled, and nothing you do here reaches the studio, and messages here are test examples only. The chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer and song requests have their own switch, separate from chat, private by default and aired only when the sender says they may. Prayer always has its own Prayer Requests section. The prayer and song request form on this screen is a test example only; the Connect prayer form in the Prayer Requests section is the real any-time prayer road to the studio." />
                         <TextBlock x:Name="ChatStateText" TextWrapping="Wrap" Margin="0,0,0,4"
                                    Text="Not live yet. Test example: chat is closed."
                                    AutomationProperties.Name="Chat state, not live yet" />
@@ -168,6 +172,24 @@
                                     Visibility="Collapsed"
                                     Click="RetrySendButton_Click" />
                         </StackPanel>
+                        
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+
+            <!-- Prayer Requests -->
+            <Grid x:Name="PrayerPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Prayer Requests" FontSize="16" Margin="0,0,0,8"
+                           AutomationProperties.Name="Prayer Requests" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="Prayer requests are their own section, separate from chat. The test request form first is not live and nothing there reaches the studio. The Connect prayer form after it is real, the any-time prayer road to the studio." />
                         <TextBlock x:Name="RequestHeading" Text="Prayer and song requests (test only, not live)" FontSize="14" Margin="0,0,0,8" />
                         <TextBlock x:Name="RequestIntro" TextWrapping="Wrap" Margin="0,0,0,8"
                                    Text="Test example only: nothing sent here reaches the studio. Requests have their own switch, separate from chat, so they can be open while chat is closed. A request is private by default and goes on air only if you say it may." />

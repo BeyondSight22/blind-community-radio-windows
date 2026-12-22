@@ -45,7 +45,7 @@ public sealed record ChatState(
 
     public string RequestsWords => RequestsOpen
         ? "Prayer and song requests are open."
-        : "Prayer and song requests are closed. Prayer always has the Connect door below.";
+        : "Prayer and song requests are closed. Prayer always has its own Prayer Requests section.";
 }
 
 public static class ChatErrors
@@ -404,7 +404,7 @@ public sealed class LiveChatService : IChatService
     static LiveChatService()
     {
         Http.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "BlindCommunityRadio-Windows/0.1.7");
+            "BlindCommunityRadio-Windows/0.1.8");
     }
 
     public LiveChatService(Func<string> baseAddress) =>

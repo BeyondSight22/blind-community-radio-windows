@@ -65,7 +65,7 @@ public static class SettingsStore
 }
 
 // Applies the hearing choices in the playback pipeline.
-// Immersive: full stereo, unchanged, balance rests.
+// Immersive: full stereo, unchanged.
 // Balanced: stereo levels lean toward one ear; the balance step
 // only ever quiets the other ear, never boosts.
 // Mono: everything folded to both ears, the average of the two
@@ -197,7 +197,7 @@ public static class Station
 
     static Station()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.0");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.8");
     }
 
     public static async Task<string?> FetchTitleAsync()
@@ -298,7 +298,7 @@ public static class Station
             "Sundays: no morning show — we rest Sunday mornings so everyone " +
             "can focus on going to their churches.\n\n" +
             "Bristol is building the schedule now. Until it is finished, this " +
-            "place carries the station's standing shape exactly as the website " +
+            "section carries the station's standing shape exactly as the website " +
             "states it, and no invented times. Between programs, the stream " +
             "carries the station's own words, so it is never just silent.";
         try
@@ -315,7 +315,7 @@ public static class Station
                 {
                     return section +
                            "\n\nBristol is building the schedule now. Until it is " +
-                           "finished, this place carries the station's standing " +
+                           "finished, this section carries the station's standing " +
                            "shape exactly as the website states it, and no invented times.";
                 }
             }
@@ -327,10 +327,38 @@ public static class Station
         return standing;
     }
 
+    // Same source as the website. Never blank: try both page
+    // addresses, parse the main element, then the whole page
+    // without header/nav/footer, and if all fails say so plainly.
     public static async Task<string> FetchListeningUpdatesAsync()
     {
-        var html = await Http.GetStringAsync(BaseUrl + "listening-updates.html");
-        return HtmlToText(html, mainOnly: true);
+        foreach (var page in new[] { "listening-updates.html", "listening-updates" })
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                try
+                {
+                    var html = await Http.GetStringAsync(BaseUrl + page);
+                    var text = HtmlToText(html, mainOnly: true);
+                    if (text.Length < 200)
+                    {
+                        text = HtmlToText(html);
+                    }
+                    if (text.Length >= 200)
+                    {
+                        return text;
+                    }
+                }
+                catch
+                {
+                    // Retry once, then the other address.
+                }
+            }
+        }
+        return "Listening Updates could not be loaded from the website " +
+               "just now. Check your connection, then leave this " +
+               "section and come back to try again. Nothing is wrong " +
+               "with your place in the app.";
     }
 
     public static async Task<string> FetchWordsAsync(string url)
@@ -380,8 +408,8 @@ public static class Station
                 text = main.Groups[1].Value;
             }
         }
-        text = Regex.Replace(text, "<script.*?</script>", "", RegexOptions.Singleline);
-        text = Regex.Replace(text, "<style.*?</style>", "", RegexOptions.Singleline);
+        text = Regex.Replace(text, "<(script|style|header|nav|footer)[^>]*>.*?</\\1>", "",
+            RegexOptions.Singleline | RegexOptions.IgnoreCase);
         text = Regex.Replace(text, "</(p|h1|h2|h3|h4|li|div|section|article)>", "\n",
             RegexOptions.IgnoreCase);
         text = Regex.Replace(text, "<br[^>]*>", "\n", RegexOptions.IgnoreCase);

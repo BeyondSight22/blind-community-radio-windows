@@ -10,11 +10,13 @@ namespace BlindCommunityRadio;
 
 public partial class MainWindow : Window
 {
-    private static readonly string[] Places =
+    private static readonly string[] Sections =
     {
-        "Listen", "Shows", "Schedule", "Listening Updates",
-        "Live Host Chat", "Birthdays", "Settings"
+        "Listen", "Radio and Podcasts", "Schedule", "Listening Updates",
+        "Prayer Requests", "Birthdays", "Settings"
     };
+    private bool _inChat;
+    private string _radioCategory = "Radio";
 
     private readonly AppSettings _settings = SettingsStore.Load();
     private readonly Player _player = new();
@@ -29,9 +31,9 @@ public partial class MainWindow : Window
     private bool _updatesLoaded;
 
     // Live Host Chat slices 1-3: local stub, not live. State and
-    // messages are polled every 5 seconds while the chat place is
+    // messages are polled every 5 seconds while the chat section is
     // open; state changes are announced once, messages append
-    // quietly without speaking each line or moving the place.
+    // quietly without speaking each line or moving their spot.
     private readonly StubChatService _stub = new();
     private readonly LiveChatService _live;
     private bool LiveMode => _settings.ChatSource == "Live";
@@ -61,10 +63,14 @@ public partial class MainWindow : Window
             SettingsStore.Save(_settings);
         }
         InitializeComponent();
-        PlacesList.ItemsSource = Places;
-        PlacesList.SelectedIndex = 0;
-        PlacesList.SelectionChanged += (_, _) => ShowPlace(PlacesList.SelectedIndex);
-        PlacesList.PreviewKeyDown += List_PreviewKeyDown;
+        SectionsList.ItemsSource = Sections;
+        SectionsList.SelectedIndex = 0;
+        SectionsList.SelectionChanged += (_, _) => ShowSection(SectionsList.SelectedIndex);
+        SectionsList.PreviewKeyDown += List_PreviewKeyDown;
+        RadioNavList.ItemsSource = new[] { "Radio", "Podcasts", "Live Host Chat" };
+        RadioNavList.SelectedIndex = 0;
+        RadioNavList.PreviewKeyDown += List_PreviewKeyDown;
+        RadioNavList.PreviewKeyDown += RadioNav_PreviewKeyDown;
         ShowsList.PreviewKeyDown += List_PreviewKeyDown;
         ShowsList.PreviewKeyDown += (_, e) =>
         {
@@ -107,15 +113,16 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             // Claim focus after the window is shown, so the screen
-            // reader lands on the places list.
+            // reader lands on the sections menu.
             Dispatcher.BeginInvoke(() =>
             {
-                FocusSelectedItem(PlacesList);
+                FocusSelectedItem(SectionsList);
                 Announce("Blind Community Radio. Listen selected. " +
-                         "Arrow through the places, Tab moves into the place, " +
-                         "Escape comes back to the places.");
+                         "Arrow through the sections, Tab moves into the place, " +
+                         "Escape comes back to the sections.");
             }, DispatcherPriority.Input);
             _titleTimer.Start();
+            _ = LoadUpdatesAsync();
             await CheckTitleAsync();
         };
         Closed += (_, _) =>
@@ -136,18 +143,24 @@ public partial class MainWindow : Window
         peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
-    private void ShowPlace(int index)
+    private void ShowSection(int index)
     {
         var panels = new UIElement[]
         {
-            ListenPanel, ShowsPanel, SchedulePanel, UpdatesPanel,
-            ChatPanel, BirthdaysPanel, SettingsPanel
+            ListenPanel, RadioPanel, SchedulePanel, UpdatesPanel,
+            PrayerPanel, BirthdaysPanel, SettingsPanel
         };
         for (var i = 0; i < panels.Length; i++)
         {
             panels[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
         }
-        if (index != 4)
+        ChatPanel.Visibility = index == 1 && _inChat
+            ? Visibility.Visible : Visibility.Collapsed;
+        if (index == 1 && _inChat)
+        {
+            RadioPanel.Visibility = Visibility.Collapsed;
+        }
+        if (!(index == 1 && _inChat))
         {
             _chatTimer.Stop();
         }
@@ -162,7 +175,7 @@ public partial class MainWindow : Window
             case 3 when !_updatesLoaded:
                 _ = LoadUpdatesAsync();
                 break;
-            case 4:
+            case 1 when _inChat:
                 _ = EnterChatAsync();
                 break;
         }
@@ -172,44 +185,58 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.F6)
         {
-            // F6 moves between the places list and the open place.
-            if (PlacesList.IsKeyboardFocusWithin)
+            // F6 moves between the sections menu and the open place.
+            if (SectionsList.IsKeyboardFocusWithin)
             {
-                FocusPlaceContent();
+                FocusSectionContent();
             }
             else
             {
-                FocusSelectedItem(PlacesList);
-                Announce($"Places. {Places[PlacesList.SelectedIndex]} selected.");
+                FocusSelectedItem(SectionsList);
+                Announce($"Sections. {Sections[SectionsList.SelectedIndex]} selected.");
             }
             e.Handled = true;
         }
-        else if (e.Key == Key.F5 && PlacesList.SelectedIndex == 4 &&
+        else if (e.Key == Key.F5 && SectionsList.SelectedIndex == 1 && _inChat &&
                  _joinedAs is not null)
         {
             _ = RefreshMessagesAsync(manual: true);
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && !PlacesList.IsKeyboardFocusWithin)
+        else if (e.Key == Key.Escape && _inChat &&
+                 SectionsList.SelectedIndex == 1 &&
+                 !SectionsList.IsKeyboardFocusWithin)
         {
-            FocusSelectedItem(PlacesList);
-            Announce($"Places. {Places[PlacesList.SelectedIndex]} selected.");
+            BackToRadio();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && !SectionsList.IsKeyboardFocusWithin)
+        {
+            FocusSelectedItem(SectionsList);
+            Announce($"Sections. {Sections[SectionsList.SelectedIndex]} selected.");
             e.Handled = true;
         }
     }
 
-    private void FocusPlaceContent()
+    private void FocusSectionContent()
     {
-        switch (PlacesList.SelectedIndex)
+        switch (SectionsList.SelectedIndex)
         {
             case 0: PlayStopButton.Focus(); break;
-            case 1: FocusSelectedItem(ShowsList); break;
+            case 1:
+                if (_inChat)
+                {
+                    (LiveMode ? (UIElement)ReadGuidelinesButton
+                              : CycleStubButton).Focus();
+                }
+                else
+                {
+                    FocusSelectedItem(RadioNavList);
+                }
+                break;
             case 2: ScheduleTextBox.Focus(); break;
             case 3: UpdatesTextBox.Focus(); break;
-            case 4:
-                (LiveMode ? (UIElement)ReadGuidelinesButton
-                          : CycleStubButton).Focus();
-                break;
+            case 4: RequestTextBox.Focus(); break;
             case 5: BirthdayNameBox.Focus(); break;
             case 6: FocusSelectedItem(SettingsList); break;
         }
@@ -275,6 +302,81 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---- Radio and Podcasts navigation ----
+    private void PopulateEpisodes()
+    {
+        var show = _radioCategory == "Podcasts"
+            ? "Ability Corner" : "All Abilities Gospel";
+        var list = _episodes.Where(e => e.Show == show).ToList();
+        ShowsList.ItemsSource = list;
+        if (list.Count > 0)
+        {
+            ShowsList.SelectedIndex = 0;
+        }
+        ShowEpisodeSummary();
+    }
+
+    private void RadioNav_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+        e.Handled = true;
+        var item = RadioNavList.SelectedItem?.ToString() ?? "";
+        if (item == "Live Host Chat")
+        {
+            _inChat = true;
+            ShowSection(1);
+            (LiveMode ? (UIElement)ReadGuidelinesButton
+                      : CycleStubButton).Focus();
+            return;
+        }
+        if (item == "Podcasts")
+        {
+            RadioNavList.ItemsSource = new[]
+                { "Ability Corner", "Back to Radio and Podcasts" };
+            RadioNavList.SelectedIndex = 0;
+            FocusSelectedItem(RadioNavList);
+            Announce("Podcasts. Ability Corner. Enter opens its episodes.");
+            return;
+        }
+        if (item == "Back to Radio and Podcasts")
+        {
+            RadioNavList.ItemsSource = new[] { "Radio", "Podcasts", "Live Host Chat" };
+            RadioNavList.SelectedIndex = 1;
+            FocusSelectedItem(RadioNavList);
+            Announce("Radio and Podcasts.");
+            return;
+        }
+        _radioCategory = item == "Ability Corner" ? "Podcasts" : "Radio";
+        if (!_showsLoaded)
+        {
+            _ = LoadShowsAsync();
+        }
+        else
+        {
+            PopulateEpisodes();
+        }
+        var count = (ShowsList.ItemsSource as System.Collections.ICollection)?.Count ?? 0;
+        Announce(item == "Ability Corner"
+            ? $"Ability Corner. {count} episodes. Arrow through them; Enter plays or stops."
+            : $"Radio. All Abilities Gospel. {count} broadcasts. Arrow through them; Enter plays or stops.");
+        FocusSelectedItem(ShowsList);
+    }
+
+    private void BackToRadio()
+    {
+        _inChat = false;
+        _chatTimer.Stop();
+        ShowSection(1);
+        FocusSelectedItem(RadioNavList);
+        Announce("Radio and Podcasts.");
+    }
+
+    private void BackToRadioButton_Click(object sender, RoutedEventArgs e) =>
+        BackToRadio();
+
     // ---- Listen ----
 
     private async Task CheckTitleAsync()
@@ -312,6 +414,8 @@ public partial class MainWindow : Window
         {
             Announce("Connecting to the station.");
             _player.Play(Station.StreamUrl, () => _settings);
+            PlayEpisodeButton.Content = "Play episode";
+            AutomationProperties.SetName(PlayEpisodeButton, "Play episode");
             PlayStopButton.Content = "Stop the station";
             AutomationProperties.SetName(PlayStopButton, "Stop the station");
             Announce(_lastTitle is null
@@ -329,32 +433,30 @@ public partial class MainWindow : Window
         _player.Stop();
         PlayStopButton.Content = "Play the station";
         AutomationProperties.SetName(PlayStopButton, "Play the station");
+        PlayEpisodeButton.Content = "Play episode";
+        AutomationProperties.SetName(PlayEpisodeButton, "Play episode");
         Announce("Stopped.");
     }
-
-    private void StopButton_Click(object sender, RoutedEventArgs e) => StopPlayback();
 
     // ---- Shows ----
 
     private async Task LoadShowsAsync()
     {
         _showsLoaded = true;
-        Announce("Loading shows.");
+        Announce("Loading Radio and Podcasts.");
         try
         {
             _episodes = await Station.FetchEpisodesAsync();
-            ShowsList.ItemsSource = _episodes;
-            if (_episodes.Count > 0)
-            {
-                ShowsList.SelectedIndex = 0;
-            }
-            Announce($"Shows loaded. {_episodes.Count} episodes: Ability Corner " +
-                     "and All Abilities Gospel. Enter or Play episode plays one.");
+            PopulateEpisodes();
+            Announce($"Radio and Podcasts loaded. {_episodes.Count} episodes. " +
+                     "Radio holds All Abilities Gospel. Podcasts holds " +
+                     "Ability Corner. Live Host Chat is here too, under " +
+                     "Radio and Podcasts. Enter on a menu item opens it.");
         }
         catch (Exception ex)
         {
             _showsLoaded = false;
-            Announce($"Shows could not be loaded. {ex.Message}");
+            Announce($"Radio and Podcasts could not be loaded. {ex.Message}");
         }
     }
 
@@ -380,12 +482,19 @@ public partial class MainWindow : Window
             Announce("No episode selected.");
             return;
         }
+        if (_player.IsPlaying && _player.CurrentUrl == episode.AudioUrl)
+        {
+            StopPlayback();
+            return;
+        }
         try
         {
             Announce($"Playing {episode.Display}.");
             _player.Play(episode.AudioUrl, () => _settings);
             PlayStopButton.Content = "Play the station";
             AutomationProperties.SetName(PlayStopButton, "Play the station");
+            PlayEpisodeButton.Content = "Stop episode";
+            AutomationProperties.SetName(PlayEpisodeButton, "Stop episode");
         }
         catch (Exception ex)
         {
@@ -416,7 +525,7 @@ public partial class MainWindow : Window
             EpisodeTextBox.Text = await Station.FetchWordsAsync(episode.TranscriptUrl);
             EpisodeTextBox.Focus();
             EpisodeTextBox.CaretIndex = 0;
-            Announce("The full written words. Arrow through them; Escape returns to the places.");
+            Announce("The full written words. Arrow through them; Escape returns to the sections.");
         }
         catch (Exception ex)
         {
@@ -447,7 +556,7 @@ public partial class MainWindow : Window
             EpisodeTextBox.Text = await Station.FetchWordsAsync(episode.CaptionsUrl);
             EpisodeTextBox.Focus();
             EpisodeTextBox.CaretIndex = 0;
-            Announce("Captions. Arrow through them; Escape returns to the places.");
+            Announce("Captions. Arrow through them; Escape returns to the sections.");
         }
         catch (Exception ex)
         {
@@ -466,16 +575,20 @@ public partial class MainWindow : Window
 
     private async Task LoadUpdatesAsync()
     {
-        _updatesLoaded = true;
-        UpdatesTextBox.Text = "Loading Listening Updates.";
-        try
+        if (_updatesLoaded)
         {
-            UpdatesTextBox.Text = await Station.FetchListeningUpdatesAsync();
+            return;
         }
-        catch (Exception ex)
+        _updatesLoaded = true;
+        if (string.IsNullOrWhiteSpace(UpdatesTextBox.Text))
+        {
+            UpdatesTextBox.Text = "Loading Listening Updates from the website.";
+        }
+        var text = await Station.FetchListeningUpdatesAsync();
+        UpdatesTextBox.Text = text;
+        if (text.StartsWith("Listening Updates could not", StringComparison.Ordinal))
         {
             _updatesLoaded = false;
-            UpdatesTextBox.Text = $"Listening Updates could not be loaded. {ex.Message}";
         }
     }
 
@@ -505,15 +618,15 @@ public partial class MainWindow : Window
             AutomationProperties.SetName(ChatStateText,
                 $"Chat state. {ChatStateText.Text}");
             RequestsStateText.Text = notAnswering
-                ? "Prayer always has the Connect door below."
+                ? "Prayer always has its own Prayer Requests section."
                 : state.RequestsWords;
             AutomationProperties.SetName(RequestsStateText,
                 $"Requests state. {RequestsStateText.Text}");
-            if (changed && (announce || PlacesList.SelectedIndex == 4))
+            if (changed && (announce || (SectionsList.SelectedIndex == 1 && _inChat)))
             {
                 Announce(notAnswering
                     ? "Live host chat is not answering yet. " +
-                      "Prayer always has the Connect door below."
+                      "Prayer always has its own Prayer Requests section."
                     : $"{state.PlainWords} {state.RequestsWords}");
             }
         }
@@ -526,7 +639,7 @@ public partial class MainWindow : Window
                 $"Not live yet. Test example: {state.RequestsWords}";
             AutomationProperties.SetName(RequestsStateText,
                 $"Requests state, not live yet. {state.RequestsWords}");
-            if (changed && (announce || PlacesList.SelectedIndex == 4))
+            if (changed && (announce || (SectionsList.SelectedIndex == 1 && _inChat)))
             {
                 Announce($"Not live yet. Example: {_stub.ScenarioName}. " +
                          $"{state.PlainWords} {state.RequestsWords} " +
@@ -821,7 +934,7 @@ public partial class MainWindow : Window
     // Private by default: may-be-aired starts unticked, resets
     // to unticked after each send, and the confirmation echoes
     // the person's own terms. Test only, nothing reaches the
-    // studio; the Connect form below is the real prayer road.
+    // studio; the Connect form in Prayer Requests is the real road.
     private async void SendRequestButton_Click(object sender, RoutedEventArgs e)
     {
         var text = RequestTextBox.Text.Trim();
@@ -920,7 +1033,7 @@ public partial class MainWindow : Window
               "Some shows carry no chat. Prayer and song requests " +
               "have their own switch, separate from chat, private by " +
               "default and aired only when the sender says they may. " +
-              "Prayer always has the Connect door below. If the " +
+              "Prayer always has its own Prayer Requests section. If the " +
               "station service is not answering, this screen says so " +
               "plainly and nothing is sent."
             : "Live host chat is not live yet. The studio side is " +
@@ -932,10 +1045,10 @@ public partial class MainWindow : Window
               "chill-and-chat time. Some shows carry no chat. Prayer " +
               "and song requests have their own switch, separate " +
               "from chat, private by default and aired only when " +
-              "the sender says they may. Prayer always has the " +
-              "Connect door below. The prayer and song request form " +
-              "on this screen is a test example only; the Connect " +
-              "prayer form further down is the real any-time prayer " +
+              "the sender says they may. Prayer always has its " +
+              "own Prayer Requests section. The prayer and song " +
+              "request form is in that section, test example only; " +
+              "the Connect prayer form there is the real any-time prayer " +
               "road to the studio. Settings can point this screen " +
               "at the live station address when the service answers.";
         ReadGuidelinesButton.Content =
@@ -1103,8 +1216,9 @@ public partial class MainWindow : Window
     private string[] SettingLines() => new[]
     {
         $"Hearing mode: {_settings.HearingMode}",
-        $"Balance step: {_settings.BalanceStep} of 20" +
-            (_settings.HearingMode == "Immersive" ? " (rests under Immersive)" : ""),
+        $"Balance step: {_settings.BalanceStep} of 20. " +
+            "Below 10 leans left, 10 is centre, above 10 leans right. " +
+            "It only quiets the other ear, never boosts.",
         $"Words shown: {(_settings.WordsShown ? "On" : "Off")}",
         $"Chat source: {(LiveMode ? "Live station" : "Stub")}"
     };
