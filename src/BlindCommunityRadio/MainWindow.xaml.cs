@@ -12,7 +12,7 @@ public partial class MainWindow : Window
 {
     private static readonly string[] Sections =
     {
-        "Listen", "Radio and Podcasts", "Schedule", "Listening Updates",
+        "Listen", "Radio and Podcasts", "Announcements", "Schedule", "Listening Updates",
         "Prayer Requests", "Birthdays", "Settings"
     };
     private bool _inChat;
@@ -30,6 +30,17 @@ public partial class MainWindow : Window
     private bool _showsLoaded;
     private bool _scheduleLoaded;
     private bool _updatesLoaded;
+    // Slice 3 announcements/schedule: stub default, live plainly
+    // not answering until the station service does. Poll quietly;
+    // a new notify item announces once, seen ids never repeat.
+    private readonly StubStationFeed _feedStub = new();
+    private bool AppLiveMode => _settings.AppSource == "Live";
+    private readonly DispatcherTimer _announcementsTimer = new()
+    { Interval = TimeSpan.FromMinutes(5) };
+    private readonly DispatcherTimer _scheduleTimer = new()
+    { Interval = TimeSpan.FromHours(1) };
+    private bool _feedErrorSaid;
+    private string _standingSchedule = "";
 
     // Live Host Chat slices 1-3: local stub, not live. State and
     // messages are polled every 5 seconds while the chat section is
@@ -85,6 +96,18 @@ public partial class MainWindow : Window
         SettingsList.PreviewKeyDown += SettingsList_PreviewKeyDown;
         GuidelinesList.ItemsSource = ChatGuidelines.Paragraphs;
         GuidelinesList.PreviewKeyDown += List_PreviewKeyDown;
+        AnnouncementsList.PreviewKeyDown += List_PreviewKeyDown;
+        AnnouncementsList.SelectionChanged += (_, _) =>
+            AnnouncementTextBox.Text =
+                (AnnouncementsList.SelectedItem as StationItem)?.Readable ?? "";
+        UpcomingList.PreviewKeyDown += List_PreviewKeyDown;
+        UpcomingList.SelectionChanged += (_, _) =>
+        {
+            if (UpcomingList.SelectedItem is StationItem item)
+            {
+                ScheduleTextBox.Text = item.Readable + "\n\n" + _standingSchedule;
+            }
+        };
         MessagesList.ItemsSource = _messages;
         MessagesList.PreviewKeyDown += List_PreviewKeyDown;
         MessageBox.PreviewKeyDown += (_, e) =>
@@ -109,6 +132,8 @@ public partial class MainWindow : Window
         ChatBaseAddressBox.LostFocus += (_, _) => SaveChatBaseAddress(quiet: true);
         ApplyChatModeLabels();
         _chatTimer.Tick += async (_, _) => await PollChatAsync();
+        _announcementsTimer.Tick += async (_, _) => await LoadAnnouncementsAsync();
+        _scheduleTimer.Tick += async (_, _) => await LoadUpcomingAsync();
         RefreshSettingsList();
         _titleTimer.Tick += async (_, _) => await CheckTitleAsync();
         Loaded += async (_, _) =>
@@ -123,6 +148,11 @@ public partial class MainWindow : Window
                          "Escape comes back to the sections.");
             }, DispatcherPriority.Input);
             _titleTimer.Start();
+            _announcementsTimer.Start();
+            _scheduleTimer.Start();
+            ApplyFeedModeLabels();
+            _ = LoadAnnouncementsAsync();
+            _ = LoadUpcomingAsync();
             _ = LoadUpdatesAsync();
             await CheckTitleAsync();
         };
@@ -130,6 +160,8 @@ public partial class MainWindow : Window
         {
             _titleTimer.Stop();
             _chatTimer.Stop();
+            _announcementsTimer.Stop();
+            _scheduleTimer.Stop();
             _player.Dispose();
         };
         PreviewKeyDown += Window_PreviewKeyDown;
@@ -148,7 +180,7 @@ public partial class MainWindow : Window
     {
         var panels = new UIElement[]
         {
-            ListenPanel, RadioPanel, SchedulePanel, UpdatesPanel,
+            ListenPanel, RadioPanel, AnnouncementsPanel, SchedulePanel, UpdatesPanel,
             PrayerPanel, BirthdaysPanel, SettingsPanel
         };
         for (var i = 0; i < panels.Length; i++)
@@ -170,10 +202,14 @@ public partial class MainWindow : Window
             case 1 when !_showsLoaded:
                 _ = LoadShowsAsync();
                 break;
-            case 2 when !_scheduleLoaded:
-                _ = LoadScheduleAsync();
+            case 2:
+                _ = LoadAnnouncementsAsync(announceExample: true);
                 break;
-            case 3 when !_updatesLoaded:
+            case 3:
+                _ = LoadScheduleAsync();
+                _ = LoadUpcomingAsync(announceExample: true);
+                break;
+            case 4 when !_updatesLoaded:
                 _ = LoadUpdatesAsync();
                 break;
             case 1 when _inChat:
@@ -235,11 +271,18 @@ public partial class MainWindow : Window
                     FocusSelectedItem(RadioNavList);
                 }
                 break;
-            case 2: ScheduleTextBox.Focus(); break;
-            case 3: UpdatesTextBox.Focus(); break;
-            case 4: RequestTextBox.Focus(); break;
-            case 5: BirthdayNameBox.Focus(); break;
-            case 6: FocusSelectedItem(SettingsList); break;
+            case 2:
+                if (AnnouncementsList.Items.Count > 0) FocusSelectedItem(AnnouncementsList);
+                else (AppLiveMode ? (UIElement)AnnouncementTextBox : CycleFeedButton).Focus();
+                break;
+            case 3:
+                if (UpcomingList.Items.Count > 0) FocusSelectedItem(UpcomingList);
+                else ScheduleTextBox.Focus();
+                break;
+            case 4: UpdatesTextBox.Focus(); break;
+            case 5: RequestTextBox.Focus(); break;
+            case 6: BirthdayNameBox.Focus(); break;
+            case 7: FocusSelectedItem(SettingsList); break;
         }
     }
 
@@ -630,11 +673,137 @@ public partial class MainWindow : Window
 
     // ---- Schedule and Listening Updates ----
 
+
+    // ---- Announcements and schedule (slice 3) ----
+
+    private void ApplyFeedModeLabels()
+    {
+        var live = AppLiveMode;
+        CycleFeedButton.Visibility = live ? Visibility.Collapsed : Visibility.Visible;
+        CycleFeedButton2.Visibility = live ? Visibility.Collapsed : Visibility.Visible;
+        AnnouncementsIntro.Text = live
+            ? "Announcements from the station. Arrow through them; the full words are below. A new announcement notifies once and never repeats. Updating is quiet."
+            : "Test examples only, not live. Arrow through the announcements; the full words are below. A new announcement notifies once and never repeats. Updating is quiet.";
+        ScheduleIntro.Text = live
+            ? "Upcoming shows first, in your local time, then the standing schedule exactly as the website states it."
+            : "Upcoming shows first, in your local time, then the standing schedule exactly as the website states it. Test examples only, not live, until the station service answers.";
+    }
+
+    private async void CycleFeedButton_Click(object sender, RoutedEventArgs e)
+    {
+        _feedStub.Next();
+        _feedErrorSaid = false;
+        Announce($"Not live yet. Example: {_feedStub.ScenarioName}. {_feedStub.TryWords}");
+        await LoadAnnouncementsAsync();
+        await LoadUpcomingAsync();
+    }
+
+    private void NotifyNewItems(List<StationItem> items, string kind)
+    {
+        var fresh = items.Where(i => i.Notify &&
+            !_settings.SeenItemIds.Contains(i.Id)).ToList();
+        foreach (var item in items)
+        {
+            if (!_settings.SeenItemIds.Contains(item.Id))
+            {
+                _settings.SeenItemIds.Add(item.Id);
+            }
+        }
+        if (_settings.SeenItemIds.Count > 500)
+        {
+            _settings.SeenItemIds = _settings.SeenItemIds.TakeLast(500).ToList();
+        }
+        SettingsStore.Save(_settings);
+        if (fresh.Count > 0 && _settings.Notifications)
+        {
+            Announce(fresh.Count == 1
+                ? $"New {kind}: {fresh[0].Display}"
+                : $"{fresh.Count} new {kind}s. First: {fresh[0].Display}");
+        }
+    }
+
+    private static void FillList(ListBox list, List<StationItem> items)
+    {
+        var selectedId = (list.SelectedItem as StationItem)?.Id;
+        list.ItemsSource = items;
+        var at = items.FindIndex(i => i.Id == selectedId);
+        list.SelectedIndex = at >= 0 ? at : (items.Count > 0 ? 0 : -1);
+    }
+
+    private async Task LoadAnnouncementsAsync(bool announceExample = false)
+    {
+        var result = AppLiveMode
+            ? await StationFeed.FetchAsync("announcements")
+            : _feedStub.Announcements();
+        if (result.Error is not null)
+        {
+            FillList(AnnouncementsList, new List<StationItem>());
+            AnnouncementTextBox.Text = result.Error;
+            if (!_feedErrorSaid)
+            {
+                _feedErrorSaid = true;
+                Announce(result.Error);
+            }
+            return;
+        }
+        _feedErrorSaid = false;
+        FillList(AnnouncementsList, result.Items);
+        if (result.Items.Count == 0)
+        {
+            AnnouncementTextBox.Text = AppLiveMode
+                ? "No announcements right now."
+                : $"Not live yet. Example: {_feedStub.ScenarioName}. {_feedStub.TryWords}";
+        }
+        NotifyNewItems(result.Items, "announcement");
+        if (announceExample && !AppLiveMode)
+        {
+            Announce($"Announcements. Not live yet. Example: {_feedStub.ScenarioName}. {_feedStub.TryWords}");
+        }
+    }
+
+    private async Task LoadUpcomingAsync(bool announceExample = false)
+    {
+        var result = AppLiveMode
+            ? await StationFeed.FetchAsync("schedule")
+            : _feedStub.Schedule();
+        if (result.Error is not null)
+        {
+            FillList(UpcomingList, new List<StationItem>());
+            if (_standingSchedule.Length > 0)
+            {
+                ScheduleTextBox.Text = result.Error + "\n\n" + _standingSchedule;
+            }
+            if (!_feedErrorSaid)
+            {
+                _feedErrorSaid = true;
+                Announce(result.Error);
+            }
+            return;
+        }
+        FillList(UpcomingList, result.Items);
+        NotifyNewItems(result.Items, "show");
+        if (announceExample && !AppLiveMode)
+        {
+            Announce($"Schedule. Not live yet. Example: {_feedStub.ScenarioName}. {_feedStub.TryWords}");
+        }
+    }
+
     private async Task LoadScheduleAsync()
     {
+        if (_scheduleLoaded)
+        {
+            return;
+        }
         _scheduleLoaded = true;
-        ScheduleTextBox.Text = "Loading the schedule.";
-        ScheduleTextBox.Text = await Station.FetchScheduleAsync();
+        if (_standingSchedule.Length == 0)
+        {
+            ScheduleTextBox.Text = "Loading the schedule.";
+        }
+        _standingSchedule = await Station.FetchScheduleAsync();
+        if (UpcomingList.SelectedItem is not StationItem)
+        {
+            ScheduleTextBox.Text = _standingSchedule;
+        }
     }
 
     private async Task LoadUpdatesAsync()
@@ -1284,7 +1453,9 @@ public partial class MainWindow : Window
             "Below 10 leans left, 10 is centre, above 10 leans right. " +
             "It only quiets the other ear, never boosts.",
         $"Words shown: {(_settings.WordsShown ? "On" : "Off")}",
-        $"Chat source: {(LiveMode ? "Live station" : "Stub")}"
+        $"Chat source: {(LiveMode ? "Live station" : "Stub")}",
+        $"Announcements and schedule source: {(AppLiveMode ? "Live station" : "Stub")}",
+        $"Notifications: {(_settings.Notifications ? "On" : "Off")}"
     };
 
     private void RefreshSettingsList()
@@ -1336,6 +1507,18 @@ public partial class MainWindow : Window
                 AcceptGuidelinesButton.Visibility = Visibility.Collapsed;
                 ApplyChatModeLabels();
                 Announce(LiveMode ? "Live station" : "Stub");
+                break;
+            case 4:
+                _settings.AppSource = AppLiveMode ? "Stub" : "Live";
+                _feedErrorSaid = false;
+                ApplyFeedModeLabels();
+                Announce(AppLiveMode ? "Live station" : "Stub");
+                _ = LoadAnnouncementsAsync();
+                _ = LoadUpcomingAsync();
+                break;
+            case 5:
+                _settings.Notifications = !_settings.Notifications;
+                Announce(_settings.Notifications ? "On" : "Off");
                 break;
         }
         SettingsStore.Save(_settings);
