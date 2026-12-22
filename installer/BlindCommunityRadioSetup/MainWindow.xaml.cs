@@ -14,7 +14,7 @@ namespace BlindCommunityRadioSetup;
 public partial class MainWindow : Window
 {
     private const string AppName = "Blind Community Radio";
-    private const string AppVersion = "0.1.10";
+    private const string AppVersion = "0.1.11";
 
     private static string InstallDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
