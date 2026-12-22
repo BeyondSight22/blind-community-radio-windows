@@ -35,6 +35,28 @@
                         AutomationProperties.Name="Play the station"
                         HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
                         Click="PlayStopButton_Click" />
+                <TextBlock x:Name="DoorText" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="You are listening through the public door."
+                           AutomationProperties.Name="You are listening through the public door." />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button x:Name="WhichDoorButton" Content="Which door am I on?"
+                            AutomationProperties.Name="Which door am I on?"
+                            Padding="12,6" Margin="0,0,8,0"
+                            Click="WhichDoorButton_Click" />
+                    <Button x:Name="PublicDoorButton" Content="Use the public door"
+                            AutomationProperties.Name="Use the public door"
+                            Padding="12,6" Margin="0,0,8,0"
+                            Click="PublicDoorButton_Click" />
+                    <Button x:Name="NetworkDoorButton" Content="Use the Network door"
+                            AutomationProperties.Name="Use the Network door"
+                            Padding="12,6"
+                            Click="NetworkDoorButton_Click" />
+                </StackPanel>
+                <Button x:Name="CycleDoorButton"
+                        Content="Test only, not live: next door example"
+                        AutomationProperties.Name="Test only, not live, next door example"
+                        HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                        Click="CycleDoorButton_Click" />
                 <TextBlock TextWrapping="Wrap"
                            Text="The station, one press deep. Between programs the stream carries the station's own words, so it is never just silent. Live words are not here yet; when the station's text track lands, they will join here. Until then, your device's Live Captions can help, and the recorded shows carry captions and full written words." />
             </StackPanel>
