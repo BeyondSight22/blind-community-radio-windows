@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using NAudio.Wave;
 
 namespace BlindCommunityRadio;
@@ -180,7 +181,13 @@ public sealed class Episode
     public string? CaptionsUrl { get; init; }
     public string? TranscriptUrl { get; init; }
     public string? Summary { get; set; }
-    public string Display => $"{Show}: {Title}";
+    public int? Season { get; init; }
+    public int? EpisodeNumber { get; init; }
+    public string? Duration { get; init; }
+    public string? Link { get; init; }
+    public string Display => Duration is null
+        ? $"{Show}: {Title}"
+        : $"{Show}: {Title}, {Duration}";
     public override string ToString() => Display;
 }
 
@@ -197,7 +204,7 @@ public static class Station
 
     static Station()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.8");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.9");
     }
 
     public static async Task<string?> FetchTitleAsync()
@@ -216,10 +223,52 @@ public static class Station
     public static async Task<List<Episode>> FetchEpisodesAsync()
     {
         var episodes = new List<Episode>();
-        episodes.AddRange(await FetchShowPageAsync("Ability Corner", "ability-corner.html"));
+        // Ability Corner comes from the podcast feed, the one source:
+        // seasons, summaries, audio, and duration all live there.
+        episodes.AddRange(await FetchAbilityCornerFeedAsync());
         episodes.AddRange(await FetchShowPageAsync("All Abilities Gospel", "broadcasts.html"));
-        await AttachSummariesAsync(episodes);
         return episodes;
+    }
+
+    private static async Task<List<Episode>> FetchAbilityCornerFeedAsync()
+    {
+        var feed = await Http.GetStringAsync(BaseUrl + "feed.xml");
+        var doc = XDocument.Parse(feed);
+        XNamespace itunes = "http://www.itunes.com/dtds/podcast-1.0.dtd";
+        var result = new List<Episode>();
+        foreach (var item in doc.Descendants("item"))
+        {
+            var title = item.Element("title")?.Value.Trim() ?? "";
+            var audio = item.Element("enclosure")?.Attribute("url")?.Value;
+            if (title.Length == 0 || string.IsNullOrWhiteSpace(audio))
+            {
+                continue;
+            }
+            var link = item.Element("link")?.Value.Trim();
+            // Captions and transcript names derive from the episode
+            // link fragment, e.g. #episode-1-the-pinkertons gives
+            // captions/episode-1-the-pinkertons.vtt and
+            // transcript-episode-1-the-pinkertons.html.
+            var fragment = link is not null && link.Contains('#')
+                ? link[(link.IndexOf('#') + 1)..] : null;
+            var summary = item.Element("description")?.Value.Trim();
+            result.Add(new Episode
+            {
+                Show = "Ability Corner",
+                Title = title,
+                AudioUrl = audio,
+                Summary = string.IsNullOrWhiteSpace(summary) ? null : summary,
+                Season = int.TryParse(item.Element(itunes + "season")?.Value, out var s) ? s : null,
+                EpisodeNumber = int.TryParse(item.Element(itunes + "episode")?.Value, out var e) ? e : null,
+                Duration = item.Element(itunes + "duration")?.Value.Trim(),
+                Link = link,
+                CaptionsUrl = fragment is null ? null
+                    : BaseUrl + "captions/" + fragment + ".vtt",
+                TranscriptUrl = fragment is null ? null
+                    : BaseUrl + "transcript-" + fragment + ".html"
+            });
+        }
+        return result;
     }
 
     private static async Task<List<Episode>> FetchShowPageAsync(string show, string page)
@@ -247,46 +296,6 @@ public static class Station
             });
         }
         return result;
-    }
-
-    // Summaries are read from the podcast feed when one is present.
-    // A summary appears on an episode when one exists and not before:
-    // short one-line feed descriptions are not hand-written summaries,
-    // so only a description with real length is shown as a summary.
-    private static async Task AttachSummariesAsync(List<Episode> episodes)
-    {
-        try
-        {
-            var feed = await Http.GetStringAsync(BaseUrl + "feed.xml");
-            foreach (Match item in Regex.Matches(feed, "<item>(.*?)</item>",
-                         RegexOptions.Singleline))
-            {
-                var body = item.Groups[1].Value;
-                var enclosure = Regex.Match(body, "<enclosure[^>]*url=\"([^\"]*)\"");
-                var description = Regex.Match(body, "<description>(.*?)</description>",
-                    RegexOptions.Singleline);
-                if (!enclosure.Success || !description.Success)
-                {
-                    continue;
-                }
-                var text = HtmlDecode(StripTags(description.Groups[1].Value)).Trim();
-                if (text.Length < 200)
-                {
-                    continue;
-                }
-                var match = episodes.FirstOrDefault(e =>
-                    string.Equals(e.AudioUrl, enclosure.Groups[1].Value,
-                        StringComparison.OrdinalIgnoreCase));
-                if (match is not null)
-                {
-                    match.Summary = text;
-                }
-            }
-        }
-        catch
-        {
-            // No summaries is an honest state, not an error to announce.
-        }
     }
 
     public static async Task<string> FetchScheduleAsync()
