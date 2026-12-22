@@ -91,7 +91,7 @@ public sealed class LiveStudioService : IStudioService
     static LiveStudioService()
     {
         Http.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "BlindCommunityRadio-Windows/0.1.12");
+            "BlindCommunityRadio-Windows/0.1.13");
     }
 
     public async Task<StudioResult> SendAsync(StudioSubmission submission, string clientId)
