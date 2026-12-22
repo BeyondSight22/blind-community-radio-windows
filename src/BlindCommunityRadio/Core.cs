@@ -35,6 +35,11 @@ public sealed class AppSettings
     public string FeedbackSource { get; set; } = "Stub";
     // PostTube source: "Stub" (default) or "Live".
     public string PostTubeSource { get; set; } = "Stub";
+    // Listening door choice: "Public" (default, real today) or
+    // "Network". The Network door is not open yet, so choosing
+    // it keeps listening on the public door and says so plainly;
+    // no account or credentials are asked for here.
+    public string ListeningDoor { get; set; } = "Public";
     // Seen ids, so a new item notifies once and never repeats.
     public List<string> SeenItemIds { get; set; } = new();
 }
@@ -213,7 +218,7 @@ public static class Station
 
     static Station()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.13");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.14");
     }
 
     public static async Task<string?> FetchTitleAsync()
