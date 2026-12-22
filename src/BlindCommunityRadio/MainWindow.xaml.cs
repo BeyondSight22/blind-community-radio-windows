@@ -13,7 +13,7 @@ public partial class MainWindow : Window
     private static readonly string[] Sections =
     {
         "Listen", "Radio and Podcasts", "Announcements", "Schedule", "Listening Updates",
-        "Prayer Requests", "Feedback", "Message studio", "Birthdays", "Settings"
+        "Prayer Requests", "Feedback", "Message studio", "PostTube", "Birthdays", "Settings"
     };
     private bool _inChat;
     // Slice 5 placement: Radio and Podcasts -> Shows -> program
@@ -80,6 +80,19 @@ public partial class MainWindow : Window
         public double Seconds;
         public StudioSubmission? Last;
     }
+
+    // Slice 6 PostTube: stub default, publishing waits for the
+    // station account road; live says plainly when it does not
+    // answer and never falls back to examples.
+    private readonly StubPostTubeService _postTubeStub = new();
+    private readonly LivePostTubeService _postTubeLive = new();
+    private bool PostTubeLiveMode => _settings.PostTubeSource == "Live";
+    private IPostTubeService _postTube =>
+        PostTubeLiveMode ? _postTubeLive : _postTubeStub;
+    private readonly ObservableCollection<PostTubeMedia> _postTubeMedia = new();
+    private PostTubeMedia? _postTubeEditing;
+    private PostTubeSubmission? _postTubeLast;
+    private bool _postTubeSending;
 
     private StudioForm _feedback = null!;
     private StudioForm _messageStudio = null!;
@@ -152,6 +165,9 @@ public partial class MainWindow : Window
                 ScheduleTextBox.Text = item.Readable + "\n\n" + _standingSchedule;
             }
         };
+        PostTubeMediaList.ItemsSource = _postTubeMedia;
+        PostTubeMediaList.PreviewKeyDown += List_PreviewKeyDown;
+        PostTubeMediaList.SelectionChanged += PostTubeMediaList_SelectionChanged;
         MessagesList.ItemsSource = _messages;
         MessagesList.PreviewKeyDown += List_PreviewKeyDown;
         MessageBox.PreviewKeyDown += (_, e) =>
@@ -203,6 +219,7 @@ public partial class MainWindow : Window
         ChatBaseAddressBox.LostFocus += (_, _) => SaveChatBaseAddress(quiet: true);
         ApplyChatModeLabels();
         ApplyStudioModeLabels();
+        ApplyPostTubeModeLabels();
         _chatTimer.Tick += async (_, _) => await PollChatAsync();
         _announcementsTimer.Tick += async (_, _) => await LoadAnnouncementsAsync();
         _scheduleTimer.Tick += async (_, _) => await LoadUpcomingAsync();
@@ -255,7 +272,8 @@ public partial class MainWindow : Window
         var panels = new UIElement[]
         {
             ListenPanel, RadioPanel, AnnouncementsPanel, SchedulePanel, UpdatesPanel,
-            PrayerPanel, FeedbackPanel, MessageStudioPanel, BirthdaysPanel, SettingsPanel
+            PrayerPanel, FeedbackPanel, MessageStudioPanel, PostTubePanel,
+            BirthdaysPanel, SettingsPanel
         };
         for (var i = 0; i < panels.Length; i++)
         {
@@ -289,6 +307,9 @@ public partial class MainWindow : Window
             case 6:
             case 7:
                 AnnounceStudioExample();
+                break;
+            case 8:
+                AnnouncePostTubeExample();
                 break;
             case 1 when _inChat:
                 _ = EnterChatAsync();
@@ -380,8 +401,9 @@ public partial class MainWindow : Window
             case 5: RequestTextBox.Focus(); break;
             case 6: FeedbackTextBox.Focus(); break;
             case 7: MessageStudioTextBox.Focus(); break;
-            case 8: BirthdayNameBox.Focus(); break;
-            case 9: FocusSelectedItem(SettingsList); break;
+            case 8: PostTubeTitleBox.Focus(); break;
+            case 9: BirthdayNameBox.Focus(); break;
+            case 10: FocusSelectedItem(SettingsList); break;
         }
     }
 
@@ -2002,6 +2024,359 @@ public partial class MainWindow : Window
               "nothing reached the studio.");
     }
 
+    // ---- PostTube (slice 6) ----
+    // The station's own PostTube page, no Facebook, no sign-in
+    // in the app; publishing waits for the station account road.
+    // A title is required and every photo must carry its own
+    // description, the refusal naming the photo. Also posting
+    // to YouTube is per post, off by default, never automatic,
+    // and resets after each post. Stub examples are plainly
+    // labeled and nothing real is sent; live says plainly when
+    // the station service does not answer.
+
+    private void AnnouncePostTubeExample()
+    {
+        if (PostTubeLiveMode)
+        {
+            Announce("PostTube. Post to the station's own PostTube " +
+                     "page. A title is required, and every photo " +
+                     "needs its own description. Also posting to " +
+                     "YouTube starts off for this post.");
+        }
+        else
+        {
+            Announce($"PostTube. Not live yet. Example: " +
+                     $"{_postTubeStub.ScenarioName}. {_postTubeStub.TryWords}");
+        }
+    }
+
+    private void CyclePostTubeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _postTubeStub.Next();
+        Announce($"Not live yet. Example: {_postTubeStub.ScenarioName}. " +
+                 _postTubeStub.TryWords);
+    }
+
+    private void ApplyPostTubeModeLabels()
+    {
+        var live = PostTubeLiveMode;
+        PostTubeCycleButton.Visibility =
+            live ? Visibility.Collapsed : Visibility.Visible;
+        PostTubeRetryButton.Visibility = Visibility.Collapsed;
+        PostTubeIntro.Text =
+            "Post to the station's own PostTube page. No Facebook. " +
+            "There is no sign-in here; publishing waits for the " +
+            "station account road." +
+            (live
+                ? " When the station service answers, the post goes " +
+                  "out from here; until then it says plainly that " +
+                  "it is not answering, and nothing is published."
+                : " Test examples only, not live; nothing here is " +
+                  "published yet.") +
+            " A title is required, and every photo needs its own " +
+            "description before the post can go out. Also posting " +
+            "to YouTube is a choice for each post and starts off " +
+            "every time; it is never automatic.";
+        PostTubeTitleLabel.Text = live
+            ? "Post title (required)"
+            : "Post title (required, test only, not live)";
+        AutomationProperties.SetName(PostTubeTitleBox, live
+            ? "Post title, required"
+            : "Post title, required, test only, not live");
+        PostTubeSendButton.Content = live ? "Post" : "Post (test only, not live)";
+        AutomationProperties.SetName(PostTubeSendButton, live
+            ? "Post to PostTube" : "Post to PostTube, test only, not live");
+    }
+
+    private void AddPostTubeMediaButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Add photos, audio, or video to this PostTube post",
+            Multiselect = true,
+            Filter =
+                "Photos, audio, and video|*.jpg;*.jpeg;*.png;*.gif;*.bmp;" +
+                "*.webp;*.heic;*.heif;*.mp3;*.wav;*.m4a;*.aac;*.ogg;" +
+                "*.flac;*.wma;*.mp4;*.mov;*.m4v;*.webm;*.avi;*.mkv;*.wmv|" +
+                "Photos|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp;*.heic;*.heif|" +
+                "Audio|*.mp3;*.wav;*.m4a;*.aac;*.ogg;*.flac;*.wma|" +
+                "Video|*.mp4;*.mov;*.m4v;*.webm;*.avi;*.mkv;*.wmv|" +
+                "All files|*.*"
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            Announce("No media added.");
+            return;
+        }
+        SavePostTubeDescription(quiet: true);
+        var added = new List<PostTubeMedia>();
+        var refused = new List<string>();
+        foreach (var path in dialog.FileNames)
+        {
+            if (PostTubeMedia.KindOf(path) is not { } kind ||
+                _postTubeMedia.Any(m => string.Equals(m.Path, path,
+                    StringComparison.OrdinalIgnoreCase)))
+            {
+                refused.Add(System.IO.Path.GetFileName(path));
+                continue;
+            }
+            var media = new PostTubeMedia { Path = path, Kind = kind };
+            _postTubeMedia.Add(media);
+            added.Add(media);
+        }
+        RefreshPostTubeMediaStatus();
+        if (added.Count > 0)
+        {
+            PostTubeMediaList.SelectedItem = added[0];
+            FocusSelectedItem(PostTubeMediaList);
+        }
+        var photosNeeding = added.Count(m =>
+            m.Kind == PostTubeMediaKind.Photo);
+        Announce(
+            (added.Count == 0
+                ? "No media added. "
+                : $"Added {added.Count} " +
+                  $"{(added.Count == 1 ? "file" : "files")}: " +
+                  string.Join(", ", added.Select(m => m.Display)) + ". ") +
+            (photosNeeding > 0
+                ? "Every photo needs its own description: arrow to " +
+                  "a photo, Tab to its description box, and write " +
+                  "what the photo shows. "
+                : "") +
+            (refused.Count > 0
+                ? "Not added, unsupported or already in the post: " +
+                  string.Join(", ", refused) + "."
+                : ""));
+    }
+
+    private void PostTubeMediaList_SelectionChanged(object sender,
+        SelectionChangedEventArgs e)
+    {
+        // Keep the words typed for the media just left, then load
+        // the newly selected media's description for editing.
+        if (_postTubeEditing is not null &&
+            !ReferenceEquals(_postTubeEditing, PostTubeMediaList.SelectedItem))
+        {
+            _postTubeEditing.Description = PostTubeMediaDescriptionBox.Text;
+            RefreshPostTubeMediaList();
+        }
+        _postTubeEditing = PostTubeMediaList.SelectedItem as PostTubeMedia;
+        PostTubeMediaDescriptionBox.Text = _postTubeEditing?.Description ?? "";
+        PostTubeMediaDescriptionLabel.Text = _postTubeEditing is null
+            ? "Description for the selected media (required for every photo)"
+            : $"Description for {_postTubeEditing.FileName}" +
+              (_postTubeEditing.Kind == PostTubeMediaKind.Photo
+                  ? " (required)" : " (optional)");
+        AutomationProperties.SetName(PostTubeMediaDescriptionBox,
+            PostTubeMediaDescriptionLabel.Text);
+    }
+
+    private void SavePostTubeDescriptionButton_Click(object sender,
+        RoutedEventArgs e) => SavePostTubeDescription();
+
+    private void SavePostTubeDescription(bool quiet = false)
+    {
+        if (_postTubeEditing is null)
+        {
+            if (!quiet)
+            {
+                Announce("No media selected. Add media first, then " +
+                         "arrow to it in the list.");
+            }
+            return;
+        }
+        _postTubeEditing.Description = PostTubeMediaDescriptionBox.Text;
+        RefreshPostTubeMediaList();
+        if (!quiet)
+        {
+            Announce(_postTubeEditing.Description.Trim().Length > 0
+                ? $"Description saved for {_postTubeEditing.FileName}."
+                : _postTubeEditing.Kind == PostTubeMediaKind.Photo
+                    ? $"{_postTubeEditing.FileName} still needs a " +
+                      "description; every photo must have one " +
+                      "before the post can go out."
+                    : $"No description for {_postTubeEditing.FileName}. " +
+                      "That is fine for audio and video.");
+        }
+    }
+
+    private void RemovePostTubeMediaButton_Click(object sender,
+        RoutedEventArgs e)
+    {
+        if (PostTubeMediaList.SelectedItem is not PostTubeMedia media)
+        {
+            Announce("No media selected to remove.");
+            return;
+        }
+        var index = PostTubeMediaList.SelectedIndex;
+        _postTubeMedia.Remove(media);
+        _postTubeEditing = null;
+        PostTubeMediaDescriptionBox.Text = "";
+        RefreshPostTubeMediaStatus();
+        if (_postTubeMedia.Count > 0)
+        {
+            PostTubeMediaList.SelectedIndex =
+                Math.Min(index, _postTubeMedia.Count - 1);
+            FocusSelectedItem(PostTubeMediaList);
+        }
+        else
+        {
+            PostTubeAddMediaButton.Focus();
+        }
+        Announce($"Removed {media.KindWords.ToLowerInvariant()} " +
+                 $"{media.FileName} from this post. " +
+                 $"{_postTubeMedia.Count} " +
+                 $"{(_postTubeMedia.Count == 1 ? "file" : "files")} left.");
+    }
+
+    private void RefreshPostTubeMediaStatus()
+    {
+        PostTubeMediaStatus.Text = _postTubeMedia.Count == 0
+            ? "No media added yet."
+            : $"{_postTubeMedia.Count} " +
+              $"{(_postTubeMedia.Count == 1 ? "file" : "files")} in " +
+              "this post: " +
+              string.Join("; ", _postTubeMedia.Select(m => m.Display));
+        AutomationProperties.SetName(PostTubeMediaStatus,
+            "Media added to this post. " + PostTubeMediaStatus.Text);
+    }
+
+    private void RefreshPostTubeMediaList()
+    {
+        var selected = PostTubeMediaList.SelectedItem;
+        PostTubeMediaList.Items.Refresh();
+        PostTubeMediaList.SelectedItem = selected;
+        RefreshPostTubeMediaStatus();
+    }
+
+    private async void SendPostTubeButton_Click(object sender,
+        RoutedEventArgs e)
+    {
+        if (_postTubeSending)
+        {
+            Announce("Already posting. Wait for the answer.");
+            return;
+        }
+        SavePostTubeDescription(quiet: true);
+        var title = PostTubeTitleBox.Text.Trim();
+        if (title.Length == 0)
+        {
+            Announce("Not posted. A title is required. " +
+                     "Give the post a title first.");
+            PostTubeTitleBox.Focus();
+            return;
+        }
+        var undescribed = _postTubeMedia.FirstOrDefault(m =>
+            m.Kind == PostTubeMediaKind.Photo &&
+            m.Description.Trim().Length == 0);
+        if (undescribed is not null)
+        {
+            PostTubeMediaList.SelectedItem = undescribed;
+            Announce($"Not posted. The photo {undescribed.FileName} " +
+                     "needs a description. Every photo must carry " +
+                     "its own description, so nobody is left out. " +
+                     "Write what this photo shows, then post again.");
+            PostTubeMediaDescriptionBox.Focus();
+            return;
+        }
+        var media = _postTubeMedia.Select(m => new PostTubeMediaSnapshot(
+            m.Path, m.FileName, m.Kind, m.Description.Trim())).ToList();
+        var alsoYouTube = PostTubeYouTubeBox.IsChecked == true;
+        var description = PostTubeDescriptionBox.Text.Trim();
+        // One client_post_id per draft: resending the same draft
+        // reuses it, so a retry never doubles.
+        var id = _postTubeLast is { } last && last.Title == title &&
+                 last.Description == description &&
+                 last.AlsoYouTube == alsoYouTube &&
+                 last.Media.SequenceEqual(media)
+            ? last.ClientPostId
+            : Guid.NewGuid().ToString("N");
+        var submission = new PostTubeSubmission(title, description,
+            alsoYouTube, media, id);
+        await SubmitPostTubeAsync(submission);
+    }
+
+    private async void RetryPostTubeButton_Click(object sender,
+        RoutedEventArgs e)
+    {
+        if (_postTubeSending)
+        {
+            Announce("Already posting. Wait for the answer.");
+            return;
+        }
+        if (_postTubeLast is not { } last)
+        {
+            Announce(PostTubeLiveMode ? "Nothing to retry."
+                                      : "Nothing to retry. Test only, not live.");
+            return;
+        }
+        await SubmitPostTubeAsync(last);
+    }
+
+    private async Task SubmitPostTubeAsync(PostTubeSubmission submission)
+    {
+        _postTubeSending = true;
+        PostTubeSendButton.IsEnabled = false;
+        try
+        {
+            Announce(PostTubeLiveMode ? "Posting." : "Posting in this test only.");
+            var result = await _postTube.SendAsync(submission,
+                _settings.ChatClientId);
+            _postTubeLast = submission;
+            if (!result.Sent)
+            {
+                PostTubeRetryButton.Visibility = Visibility.Visible;
+                PostTubeRetryButton.Content = PostTubeLiveMode
+                    ? "Retry last post" : "Test only, not live: retry last post";
+                AutomationProperties.SetName(PostTubeRetryButton,
+                    PostTubeLiveMode
+                        ? "Retry last PostTube post"
+                        : "Test only, not live, retry last PostTube post");
+                Announce(result.ErrorCode == "not_answering"
+                    ? "PostTube is not answering yet. Nothing was " +
+                      "published. Your draft is kept; retry when ready."
+                    : "The post could not go out just now. Nothing " +
+                      "was published. Your draft is kept; retry when ready.");
+                return;
+            }
+            PostTubeRetryButton.Visibility =
+                PostTubeLiveMode ? Visibility.Collapsed : Visibility.Visible;
+            if (result.Duplicate)
+            {
+                Announce(PostTubeLiveMode
+                    ? "Retry received. No double post."
+                    : "Retry received. No double post. Test only, not live.");
+                return;
+            }
+            var mediaWords = submission.Media.Count == 0
+                ? "with no media"
+                : $"with {submission.Media.Count} " +
+                  $"{(submission.Media.Count == 1 ? "file" : "files")}";
+            var youTubeWords = submission.AlsoYouTube
+                ? " Also to YouTube, as chosen for this post only."
+                : " PostTube only; YouTube was left off.";
+            PostTubeTitleBox.Text = "";
+            PostTubeDescriptionBox.Text = "";
+            PostTubeYouTubeBox.IsChecked = false;
+            _postTubeMedia.Clear();
+            _postTubeEditing = null;
+            PostTubeMediaDescriptionBox.Text = "";
+            RefreshPostTubeMediaStatus();
+            Announce(PostTubeLiveMode
+                ? $"Posted to the station's PostTube page: " +
+                  $"{submission.Title}, {mediaWords}.{youTubeWords} Thank you."
+                : $"Received in this test only: {submission.Title}, " +
+                  $"{mediaWords}.{youTubeWords} Not live; nothing " +
+                  "was published. The YouTube choice is off again " +
+                  "for the next post.");
+        }
+        finally
+        {
+            _postTubeSending = false;
+            PostTubeSendButton.IsEnabled = true;
+        }
+    }
+
     // ---- Settings ----
 
     private string[] SettingLines() => new[]
@@ -2014,7 +2389,8 @@ public partial class MainWindow : Window
         $"Chat source: {(LiveMode ? "Live station" : "Stub")}",
         $"Announcements and schedule source: {(AppLiveMode ? "Live station" : "Stub")}",
         $"Notifications: {(_settings.Notifications ? "On" : "Off")}",
-        $"Feedback and Message studio source: {(StudioLiveMode ? "Live station" : "Stub")}"
+        $"Feedback and Message studio source: {(StudioLiveMode ? "Live station" : "Stub")}",
+        $"PostTube source: {(PostTubeLiveMode ? "Live station" : "Stub")}"
     };
 
     private void RefreshSettingsList()
@@ -2083,6 +2459,11 @@ public partial class MainWindow : Window
                 _settings.FeedbackSource = StudioLiveMode ? "Stub" : "Live";
                 ApplyStudioModeLabels();
                 Announce(StudioLiveMode ? "Live station" : "Stub");
+                break;
+            case 7:
+                _settings.PostTubeSource = PostTubeLiveMode ? "Stub" : "Live";
+                ApplyPostTubeModeLabels();
+                Announce(PostTubeLiveMode ? "Live station" : "Stub");
                 break;
         }
         SettingsStore.Save(_settings);
