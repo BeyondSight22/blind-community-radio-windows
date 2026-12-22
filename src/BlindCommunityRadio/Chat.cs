@@ -1,6 +1,6 @@
 namespace BlindCommunityRadio;
 
-// Live Host Chat, slices 1-2: state, door, and messages.
+// Live Host Chat, slices 1-3: state, door, messages, and requests.
 //
 // The station chat service is not live yet. Everything here runs
 // against a LOCAL STUB that returns example responses in the filed
@@ -60,6 +60,9 @@ public static class ChatErrors
             "The chat guidelines have changed. Please read and accept the new version before joining.",
         "room_closed" =>
             "The host has closed the chat. Nothing was sent.",
+        "requests_closed" =>
+            "Prayer and song requests are closed right now. Nothing was sent. " +
+            "Prayer always has the Connect prayer form below, the any-time prayer road.",
         _ =>
             "Something went wrong with the chat. Nothing was sent. Try again in a little while."
     };
@@ -82,39 +85,56 @@ public sealed record MessagesResult(
 public sealed record SendResult(
     bool Sent, bool Duplicate, ChatMessage? Message, string? ErrorCode);
 
+public enum RequestKind { Prayer, Song }
+
+public sealed record RequestResult(
+    bool Sent, bool Duplicate, string? ErrorCode);
+
 public sealed class StubChatService
 {
     // Example responses covering every state and error code.
     // Kenneth cycles through them with the clearly labeled test
     // button to check each one by ear. None of this is live.
-    private static readonly (string Name, ChatState State)[] Scenarios =
+    private static readonly (string Name, string TryThis, ChatState State)[] Scenarios =
     {
         ("closed, requests closed",
+            "Try joining, and try sending a request. Both should refuse in plain words, and prayer should point to the Connect form below.",
             new(ChatRoomState.Closed, null, false, 1, null)),
         ("closed, requests open",
+            "Chat is closed, but try the prayer and song request form. Requests have their own switch, so a request should work here without joining chat.",
             new(ChatRoomState.Closed, null, true, 1, null)),
         ("question, requests open",
+            "Join chat to hear the host's question and read messages, and try a prayer or song request.",
             new(ChatRoomState.Question,
                 "What song has been on your heart this week?", true, 1, null)),
         ("chill, requests closed",
+            "Join chat and read messages, then try a request. Chat is open but requests are closed, so the request should refuse and name the Connect form below.",
             new(ChatRoomState.Chill, null, false, 1, null)),
         ("chill, requests open",
+            "Join chat, read and send messages, and try a prayer or song request. Everything example-open here.",
             new(ChatRoomState.Chill, null, true, 1, null)),
         ("error, service unreachable",
+            "Try joining, refreshing messages, or sending a request. Each should say the service could not be reached and nothing was sent.",
             new(ChatRoomState.Closed, null, false, 1, "unreachable")),
         ("error, guidelines version risen",
+            "Try joining. The draft guidelines should be presented again for acceptance. Requests are open, so a request should still work.",
             new(ChatRoomState.Chill, null, true, 2, "guidelines_changed")),
         ("error, display name taken",
+            "Try joining. It should refuse the name in plain words. Requests are open, so a request should still work.",
             new(ChatRoomState.Chill, null, true, 1, "name_taken")),
         ("error, session expired",
+            "If you are joined, this should leave chat and say the session ended. Join again to come back. Requests are open, so a request should still work.",
             new(ChatRoomState.Chill, null, true, 1, "session_expired")),
         ("error, room closed while joining",
+            "Try joining. Chat should refuse as closed. Requests are open, so try a prayer or song request; it should still work.",
             new(ChatRoomState.Closed, null, true, 1, "room_closed")),
     };
 
     private int _scenario;
 
     public string ScenarioName => Scenarios[_scenario].Name;
+
+    public string ScenarioTryThis => Scenarios[_scenario].TryThis;
 
     public void CycleScenario() =>
         _scenario = (_scenario + 1) % Scenarios.Length;
@@ -263,6 +283,38 @@ public sealed class StubChatService
         }
         var message = Add(displayName, text, clientMessageId, isOwn: true);
         return Task.FromResult(new SendResult(true, false, message, null));
+    }
+
+    // ---- Slice 3: prayer and song requests (local stub) ----
+    // Requests travel on their own road, separate from chat:
+    // they need only the requests switch open, not a joined
+    // chat. Private by default; may-be-aired is the sender's
+    // plain yes, never assumed. A client request id dedupes
+    // retries so a request never doubles.
+    private readonly Dictionary<string, string> _requestsByClientId = new();
+
+    public Task<RequestResult> SubmitRequestAsync(
+        RequestKind kind, string text, string? name,
+        bool mayBeAired, string clientRequestId)
+    {
+        if (_requestsByClientId.ContainsKey(clientRequestId))
+        {
+            return Task.FromResult(new RequestResult(true, true, null));
+        }
+        var state = Scenarios[_scenario].State;
+        if (state.ErrorCode == "unreachable")
+        {
+            return Task.FromResult(
+                new RequestResult(false, false, "unreachable"));
+        }
+        if (!state.RequestsOpen)
+        {
+            return Task.FromResult(
+                new RequestResult(false, false, "requests_closed"));
+        }
+        _requestsByClientId[clientRequestId] =
+            $"{kind}|{name}|{mayBeAired}|{text}";
+        return Task.FromResult(new RequestResult(true, false, null));
     }
 }
 

@@ -13,10 +13,10 @@
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <TextBlock Grid.Row="0"
-               Text="Install Blind Community Radio 0.1.0"
+               Text="Install Blind Community Radio 0.1.5"
                FontSize="26"
                FontWeight="Bold"
-               AutomationProperties.Name="Install Blind Community Radio version 0.1.0" />
+               AutomationProperties.Name="Install Blind Community Radio version 0.1.5" />
     <TextBlock x:Name="StatusText"
                Grid.Row="1"
                Margin="0,16,0,16"

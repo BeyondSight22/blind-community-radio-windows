@@ -110,7 +110,7 @@
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
-                                   Text="Live host chat is not live yet. The studio side is still being built, so this screen runs on test examples only, plainly labeled, and nothing you do here reaches the studio, and messages here are test examples only. The chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer and song requests have their own switch, separate from chat, private by default and aired only when the sender says they may. Prayer always has the Connect door below." />
+                                   Text="Live host chat is not live yet. The studio side is still being built, so this screen runs on test examples only, plainly labeled, and nothing you do here reaches the studio, and messages here are test examples only. The chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer and song requests have their own switch, separate from chat, private by default and aired only when the sender says they may. Prayer always has the Connect door below. The prayer and song request form on this screen is a test example only; the Connect prayer form further down is the real any-time prayer road to the studio." />
                         <TextBlock x:Name="ChatStateText" TextWrapping="Wrap" Margin="0,0,0,4"
                                    Text="Not live yet. Test example: chat is closed."
                                    AutomationProperties.Name="Chat state, not live yet" />
@@ -168,7 +168,39 @@
                                     Visibility="Collapsed"
                                     Click="RetrySendButton_Click" />
                         </StackPanel>
-                        <TextBlock Text="Send a prayer request" FontSize="14" Margin="0,0,0,8" />
+                        <TextBlock Text="Prayer and song requests (test only, not live)" FontSize="14" Margin="0,0,0,8" />
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Test example only: nothing sent here reaches the studio. Requests have their own switch, separate from chat, so they can be open while chat is closed. A request is private by default and goes on air only if you say it may." />
+                        <TextBlock Text="This request is a" />
+                        <ComboBox x:Name="RequestKindBox" Margin="0,0,0,8"
+                                  AutomationProperties.Name="Request kind, prayer or song">
+                            <ComboBoxItem Content="Prayer request" IsSelected="True" />
+                            <ComboBoxItem Content="Song request" />
+                        </ComboBox>
+                        <TextBlock Text="Your name (optional)" />
+                        <TextBox x:Name="RequestNameBox" Margin="0,0,0,8"
+                                 AutomationProperties.Name="Your name for the request, optional" />
+                        <TextBlock Text="Your prayer or song request (test only, not live)" TextWrapping="Wrap" />
+                        <TextBox x:Name="RequestTextBox" Height="80" Margin="0,0,0,8"
+                                 AcceptsReturn="True" TextWrapping="Wrap"
+                                 AutomationProperties.Name="Your prayer or song request, test only, not live" />
+                        <CheckBox x:Name="RequestMayBeAiredBox" Margin="0,0,0,8"
+                                  Content="May the hosts share this on air? Leave unticked to keep it private."
+                                  AutomationProperties.Name="May the hosts share this on air? Leave unticked to keep it private" />
+                        <Button x:Name="SendRequestButton"
+                                Content="Send request (test only, not live)"
+                                AutomationProperties.Name="Send prayer or song request, test only, not live"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="SendRequestButton_Click" />
+                        <Button x:Name="RetryRequestButton"
+                                Content="Test only, not live: retry last request"
+                                AutomationProperties.Name="Test only, not live, retry last request"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Visibility="Collapsed"
+                                Click="RetryRequestButton_Click" />
+                        <TextBlock Text="Connect prayer form (any-time prayer road)" FontSize="14" Margin="0,0,0,8" />
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="This form is real, not a test example. It sends to the studio through the same door as the Connect page, at any time, whether chat or requests are open or closed." />
                         <TextBlock Text="Your name (optional — you may stay anonymous)" />
                         <TextBox x:Name="PrayerNameBox" Margin="0,0,0,8"
                                  AutomationProperties.Name="Your name, optional" />

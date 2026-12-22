@@ -6,7 +6,7 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.4 — live host chat slice 2 (messages, local stub).
+Version 0.1.5 — live host chat slice 3 (requests, local stub).
 
 ## The places
 
@@ -31,7 +31,7 @@ Version 0.1.4 — live host chat slice 2 (messages, local stub).
   times.
 - **Listening Updates** — the Various Abilities Listening Updates
   page as a native readable screen, fetched from the website.
-- **Live Host Chat** — slices 1–2, state, door, and messages,
+- **Live Host Chat** — slices 1–3, state, door, messages, and requests,
   against a local
   stub. The station chat service is not live yet, so the screen
   runs on plainly labeled test examples and nothing reaches the
@@ -51,9 +51,17 @@ Version 0.1.4 — live host chat slice 2 (messages, local stub).
   client_message_id so a retry never doubles — a clearly labeled
   test button retries the last send to prove it. Sent messages
   are labeled test only and never pretend to reach the studio.
-  No fake room. The screen still carries the station's
-  existing prayer request form, posting to the same endpoint the
-  Connect page uses.
+  Requests (slice 3) run on their own road against the same
+  stub: a prayer/song form usable whenever the requests switch
+  is open, even while chat is closed and without joining;
+  private by default, with a plain ask before may-be-aired is
+  set yes, and confirmation echoed in the person's own terms.
+  When requests are closed the refusal names the Connect form
+  below as the any-time prayer road. The test button announces
+  which example is showing and what to try in it. No fake
+  room. Below the test form, clearly distinguished, the screen
+  still carries the station's real Connect prayer form,
+  posting to the same endpoint the Connect page uses.
 - **Birthdays** — native form posting to the same endpoint the
   Connect page birthday form uses (name to announce, birthday,
   optional message). The endpoint address is read from the live
@@ -86,11 +94,11 @@ Version 0.1.4 — live host chat slice 2 (messages, local stub).
 
 ## Honest limits
 
-- Live host chat is not live; slices 1–2 run on a local stub
-  and say so everywhere. Song requests wait for the request
-  door (slice 3).
-  Prayer requests use the existing Connect form endpoint
-  meanwhile.
+- Live host chat is not live; slices 1–3 run on a local stub
+  and say so everywhere, including the prayer and song request
+  form. Real prayer requests use the existing Connect form
+  endpoint meanwhile; real song requests wait for the station
+  service.
 - Live words/captions for the stream are not here yet; the app
   says so plainly. Recorded shows carry captions and words.
 - A Windows computer has no vibration motor, so the felt channel

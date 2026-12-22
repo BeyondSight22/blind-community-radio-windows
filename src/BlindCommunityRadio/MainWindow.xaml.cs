@@ -28,7 +28,7 @@ public partial class MainWindow : Window
     private bool _scheduleLoaded;
     private bool _updatesLoaded;
 
-    // Live Host Chat slices 1-2: local stub, not live. State and
+    // Live Host Chat slices 1-3: local stub, not live. State and
     // messages are polled every 5 seconds while the chat place is
     // open; state changes are announced once, messages append
     // quietly without speaking each line or moving the place.
@@ -42,6 +42,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ChatMessage> _messages = new();
     private string? _lastMessageError;
     private (string Text, string ClientMessageId)? _lastSend;
+    private (RequestKind Kind, string Text, string Name,
+        bool MayBeAired, string ClientRequestId)? _lastRequest;
 
     public MainWindow()
     {
@@ -74,6 +76,7 @@ public partial class MainWindow : Window
             }
         };
         DisplayNameBox.Text = _settings.ChatDisplayName;
+        RequestNameBox.Text = _settings.ChatDisplayName;
         _chatTimer.Tick += async (_, _) => await PollChatAsync();
         RefreshSettingsList();
         _titleTimer.Tick += async (_, _) => await CheckTitleAsync();
@@ -450,7 +453,7 @@ public partial class MainWindow : Window
     }
 
 
-    // ---- Live Host Chat (slices 1-2: state, door, messages; local stub) ----
+    // ---- Live Host Chat (slices 1-3: state, door, messages, requests; local stub) ----
 
     private async Task EnterChatAsync()
     {
@@ -473,7 +476,9 @@ public partial class MainWindow : Window
             $"Requests state, not live yet. {state.RequestsWords}");
         if (changed && (announce || PlacesList.SelectedIndex == 4))
         {
-            Announce($"Not live yet. {state.PlainWords} {state.RequestsWords}");
+            Announce($"Not live yet. Example: {_chat.ScenarioName}. " +
+                     $"{state.PlainWords} {state.RequestsWords} " +
+                     $"Try this: {_chat.ScenarioTryThis}");
         }
         if (_joinedAs is not null)
         {
@@ -538,6 +543,10 @@ public partial class MainWindow : Window
         }
         _settings.ChatDisplayName = name;
         SettingsStore.Save(_settings);
+        if (RequestNameBox.Text.Trim().Length == 0)
+        {
+            RequestNameBox.Text = name;
+        }
         if (_settings.AcceptedGuidelinesVersion < CurrentGuidelinesVersion)
         {
             Announce("Please read and accept the draft guidelines before joining.");
@@ -715,6 +724,75 @@ public partial class MainWindow : Window
         }
         MessageBox.Text = "";
         Announce("Sent in this test only. Not live; nothing reached the studio.");
+    }
+
+
+    // Slice 3: prayer and song requests on their own road.
+    // No joining needed; only the requests switch matters.
+    // Private by default: may-be-aired starts unticked, resets
+    // to unticked after each send, and the confirmation echoes
+    // the person's own terms. Test only, nothing reaches the
+    // studio; the Connect form below is the real prayer road.
+    private async void SendRequestButton_Click(object sender, RoutedEventArgs e)
+    {
+        var text = RequestTextBox.Text.Trim();
+        if (text.Length == 0)
+        {
+            Announce("Type your prayer or song request first. Test only, not live.");
+            RequestTextBox.Focus();
+            return;
+        }
+        var kind = RequestKindBox.SelectedIndex == 1
+            ? RequestKind.Song : RequestKind.Prayer;
+        var name = RequestNameBox.Text.Trim();
+        var mayBeAired = RequestMayBeAiredBox.IsChecked == true;
+        var clientRequestId =
+            _lastRequest is { } last && last.Kind == kind &&
+            last.Text == text && last.Name == name &&
+            last.MayBeAired == mayBeAired
+                ? last.ClientRequestId
+                : Guid.NewGuid().ToString("N");
+        await SubmitRequestAsync(kind, text, name, mayBeAired, clientRequestId);
+    }
+
+    private async void RetryRequestButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastRequest is not { } last)
+        {
+            Announce("Nothing to retry. Test only, not live.");
+            return;
+        }
+        await SubmitRequestAsync(last.Kind, last.Text, last.Name,
+            last.MayBeAired, last.ClientRequestId);
+    }
+
+    private async Task SubmitRequestAsync(RequestKind kind, string text,
+        string name, bool mayBeAired, string clientRequestId)
+    {
+        var result = await _chat.SubmitRequestAsync(
+            kind, text, name.Length == 0 ? null : name,
+            mayBeAired, clientRequestId);
+        if (!result.Sent)
+        {
+            Announce(ChatErrors.PlainWords(result.ErrorCode ?? "unknown"));
+            return;
+        }
+        _lastRequest = (kind, text, name, mayBeAired, clientRequestId);
+        RetryRequestButton.Visibility = Visibility.Visible;
+        if (result.Duplicate)
+        {
+            Announce("Retry received. No double request. Test only, not live.");
+            return;
+        }
+        RequestTextBox.Text = "";
+        RequestMayBeAiredBox.IsChecked = false;
+        var kindWords = kind == RequestKind.Song
+            ? "Song request" : "Prayer request";
+        var airWords = mayBeAired
+            ? "You said the hosts may share it on air."
+            : "Private: the hosts may not share it on air.";
+        Announce($"{kindWords} received in this test only. {airWords} " +
+                 "Not live; nothing reached the studio.");
     }
 
     private void UpdateJoinButton()
