@@ -211,7 +211,7 @@ public static class Station
 
     static Station()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.11");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.12");
     }
 
     public static async Task<string?> FetchTitleAsync()
