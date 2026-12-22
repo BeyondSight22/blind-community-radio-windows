@@ -6,7 +6,22 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.10 — slice 3 announcements and schedule: an
+Version 0.1.11 — slice 4 Feedback and Message studio: two new
+sections, voice, typing, and AAC words carrying the same weight,
+text or a voice recording (or both) complete, Message studio
+always open for comments and shoutouts. Recording is first-class
+(NAudio microphone to WAV, 5 minutes at most): F2 record/stop,
+F3 play back, delete and re-record, F4 speaks time left only
+when asked. Proposed endpoints, plainly not live, POST multipart
+https://blindcommunityradio.org/api/app/v1/feedback and
+.../message-studio (client_id, client_message_id, optional name
+and contact, text, audio WAV), landing in the station Gmail
+when live; stub default sends nothing real, scenarios success /
+plain error / not answering, retry reuses client_message_id so
+it never doubles, drafts kept on failure. Settings Feedback and
+Message studio source Stub (default) or Live station; live with
+no answer says so plainly and never falls back to examples.
+Slice 3 stands: announcements and schedule: an
 Announcements section and upcoming shows on Schedule, stub
 examples plainly labeled not live, proposed endpoints
 https://blindcommunityradio.org/api/app/v1/announcements and
@@ -100,6 +115,10 @@ never blank, installer Start Menu and Desktop shortcuts.
   room. In the Prayer Requests section, clearly distinguished,
   the station's real Connect prayer form sits after the test form,
   posting to the same endpoint the Connect page uses.
+- **Feedback** — tell the station what you would like, by voice,
+  typing, or AAC words, same weight.
+- **Message studio** — always open, comments and shoutouts for
+  the studio, by voice, typing, or AAC words, same weight.
 - **Birthdays** — native form posting to the same endpoint the
   Connect page birthday form uses (name to announce, birthday,
   optional message). The endpoint address is read from the live
