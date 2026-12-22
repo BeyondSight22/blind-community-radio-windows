@@ -2,42 +2,61 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Blind Community Radio Setup"
-        Width="520"
-        Height="340"
+        Width="560"
+        Height="400"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize">
   <Grid Margin="24">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <TextBlock Grid.Row="0"
-               Text="Install Blind Community Radio 0.1.6"
+    <TextBlock x:Name="HeadingText"
+               Grid.Row="0"
+               Text="Welcome to Blind Community Radio Setup"
                FontSize="26"
                FontWeight="Bold"
-               AutomationProperties.Name="Install Blind Community Radio version 0.1.6" />
-    <TextBlock x:Name="StatusText"
+               TextWrapping="Wrap"
+               AutomationProperties.Name="Welcome to Blind Community Radio Setup, version 0.1.7" />
+    <TextBlock x:Name="StepText"
                Grid.Row="1"
+               Margin="0,8,0,0"
+               FontSize="16"
+               Text="Step 1 of 3: Welcome"
+               AutomationProperties.Name="Step 1 of 3, Welcome" />
+    <TextBlock x:Name="StatusText"
+               Grid.Row="2"
                Margin="0,16,0,16"
                FontSize="18"
                TextWrapping="Wrap"
-               Text="Blind Community Radio will be installed for your user account, with Start Menu and Desktop shortcuts. Press Enter to install."
-               AutomationProperties.Name="Blind Community Radio will be installed for your user account, with Start Menu and Desktop shortcuts. Press Enter to install."
                AutomationProperties.LiveSetting="Assertive" />
-    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button x:Name="InstallButton"
+    <ProgressBar x:Name="InstallProgress"
+                 Grid.Row="3"
+                 Height="24"
+                 Margin="0,0,0,16"
+                 Minimum="0"
+                 Maximum="100"
+                 Value="0"
+                 Visibility="Collapsed"
+                 AutomationProperties.Name="Installation progress" />
+    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="PrimaryButton"
               Content="Install"
               FontSize="20"
               Padding="24,8"
               Margin="0,0,12,0"
-              Click="OnInstallClick"
+              IsDefault="True"
+              Click="OnPrimaryClick"
               AutomationProperties.Name="Install Blind Community Radio" />
-      <Button x:Name="CancelButton"
+      <Button x:Name="SecondaryButton"
               Content="Cancel"
               FontSize="20"
               Padding="24,8"
-              Click="OnCancelClick"
+              IsCancel="True"
+              Click="OnSecondaryClick"
               AutomationProperties.Name="Cancel setup" />
     </StackPanel>
   </Grid>

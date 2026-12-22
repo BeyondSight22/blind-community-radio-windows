@@ -6,7 +6,10 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.6 — stub-to-live switch for live host chat.
+Version 0.1.7 — installer wizard (Welcome, Installing with
+progress, Finish offering Launch now or Close), clean uninstall
+that stops the running app and closes itself, and published
+SHA256 checksums. The chat client is unchanged from v0.1.6.
 
 ## The places
 
@@ -144,8 +147,16 @@ On Linux add `-p:EnableWindowsTargeting=true`.
 
 The installer (`installer/BlindCommunityRadioSetup/`) embeds the
 app zip as `payload.zip` and installs per-user to
-`%LocalAppData%\Programs\Blind Community Radio` with Start Menu
-and Desktop shortcuts and an uninstall entry, the same pattern as
-the Access Launcher installer. Put the app zip at
-`installer/BlindCommunityRadioSetup/payload.zip` before publishing
-the installer the same way.
+`%LocalAppData%\Programs\Blind Community Radio` — no
+administrator prompt — with Start Menu and Desktop shortcuts and
+an uninstall entry. It is a three-step wizard that reads cleanly
+with NVDA: Welcome (where it installs, no administrator
+password, and the honest SmartScreen note — the app is unsigned,
+so choose More info, then Run anyway), Installing (progress
+announced in steps), and Finish (Launch now, focused, or Close).
+The uninstaller stops a running copy, removes shortcuts, the
+uninstall entry, and the install folder, and closes itself with
+no pause. Each release publishes `SHA256SUMS.txt` beside the
+downloads, with the version named in every file. Put the app zip
+at `installer/BlindCommunityRadioSetup/payload.zip` before
+publishing the installer the same way.
