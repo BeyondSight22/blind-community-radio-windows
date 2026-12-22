@@ -6,7 +6,21 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.9 — slice 2 seasons and summaries: Ability Corner
+Version 0.1.10 — slice 3 announcements and schedule: an
+Announcements section and upcoming shows on Schedule, stub
+examples plainly labeled not live, proposed endpoints
+https://blindcommunityradio.org/api/app/v1/announcements and
+.../schedule (envelope items + generated_at; id, title, body,
+starts_at, ends_at, updated_at, notify; schedule show/host;
+times in the listener's local time). Announcements poll every
+5 minutes, schedule on open and hourly, updating quietly; seen
+ids are kept locally so a new item notifies once (assertive
+in-app announcement; no Windows toast without package identity)
+and never repeats; Notifications setting on/off. Settings
+Announcements and schedule source Stub (default) or Live
+station; live with no answer says so plainly once and never
+falls back to stub examples. Standing website schedule stays
+below upcoming shows. Slice 2 stands: Ability Corner
 comes from the podcast feed (feed.xml), the one source for
 seasons, episode summaries, audio, and duration. Podcasts,
 then Ability Corner, then choose a season (derived from the
@@ -35,10 +49,12 @@ never blank, installer Start Menu and Desktop shortcuts.
   and its feed description shown labeled Summary. Old-time
   radio joins here episode by episode as the words are
   transcribed; none is listed yet.
-- **Schedule** — the station's standing shape exactly as the
-  website states it, fetched from the Broadcasts page, with a
-  plain note that Bristol is building the schedule. No invented
-  times.
+- **Announcements** — station announcements, readable list
+  with full words below, new ones notified once.
+- **Schedule** — upcoming shows in local time, then the
+  station's standing shape exactly as the website states it,
+  fetched from the Broadcasts page, with a plain note that
+  Bristol is building the schedule. No invented times.
 - **Listening Updates** — the Various Abilities Listening Updates
   page as a native readable screen, fetched from the website.
 - **Live Host Chat** (under Radio and Podcasts) — slices 1–3, state, door, messages, and
