@@ -404,7 +404,7 @@ public sealed class LiveChatService : IChatService
     static LiveChatService()
     {
         Http.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "BlindCommunityRadio-Windows/0.1.11");
+            "BlindCommunityRadio-Windows/0.1.12");
     }
 
     public LiveChatService(Func<string> baseAddress) =>
