@@ -6,7 +6,29 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.12 — slice 5 chat placement: Live Host Chat no
+Version 0.1.13 — slice 6 PostTube: a PostTube section with an
+accessible composer for the station's own PostTube page — no
+Facebook, and no sign-in or account road in the app yet;
+publishing waits for the station account road. A title is
+required; a post description; also posting to YouTube is a
+per-post choice, off by default, never automatic, and resets
+after each post. Media files (photos, audio, video) are added
+through a file picker, several at once, listed with their
+descriptions editable in place and removable; every photo
+must carry its own description before a post can go out, and
+the refusal names the photo and lands on its description box.
+Proposed endpoint, plainly not live, POST multipart
+https://blindcommunityradio.org/api/app/v1/posttube
+(client_id, client_post_id, title, description, also_youtube,
+media_count, and per item media_<n> file, media_<n>_kind,
+media_<n>_description); stub default sends nothing real,
+scenarios posting works / plain error / not answering, retry
+reuses client_post_id so it never doubles, drafts kept on
+failure, confirmation in stub plainly says nothing was
+published. Settings PostTube source Stub (default) or Live
+station; live is a real multipart client and with no answer
+says so plainly, never falling back to examples. Slice 5
+stands, chat placement: Live Host Chat no
 longer stands loose under Radio and Podcasts. The road is
 Radio and Podcasts, then Shows, then the All Abilities Gospel
 program, then Live Host Chat inside that program, its item
@@ -134,6 +156,11 @@ never blank, installer Start Menu and Desktop shortcuts.
   typing, or AAC words, same weight.
 - **Message studio** — always open, comments and shoutouts for
   the studio, by voice, typing, or AAC words, same weight.
+- **PostTube** — composer for the station's own PostTube page:
+  title required, description, per-post also-YouTube choice off
+  by default, media picker for photos/audio/video, every photo
+  described before posting. Stub examples until the station
+  account road answers.
 - **Birthdays** — native form posting to the same endpoint the
   Connect page birthday form uses (name to announce, birthday,
   optional message). The endpoint address is read from the live
