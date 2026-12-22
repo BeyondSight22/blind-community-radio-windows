@@ -14,7 +14,7 @@ namespace BlindCommunityRadioSetup;
 public partial class MainWindow : Window
 {
     private const string AppName = "Blind Community Radio";
-    private const string AppVersion = "0.1.0";
+    private const string AppVersion = "0.1.1";
 
     public MainWindow()
     {
