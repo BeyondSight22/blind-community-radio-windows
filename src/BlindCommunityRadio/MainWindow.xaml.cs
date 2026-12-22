@@ -94,6 +94,85 @@ public partial class MainWindow : Window
     private PostTubeSubmission? _postTubeLast;
     private bool _postTubeSending;
 
+    // Slice 7, the two doors. Exact indicator words from the
+    // record. The public door is real today; the Network door
+    // waits on the account road, so choosing it keeps listening
+    // public and says so. Stub examples cycle public, waiting,
+    // Network, each labeled test only; the Network example
+    // changes nothing real and asks for no credentials. The
+    // indicator announces once when it changes and is readable
+    // on request; it never repeats itself.
+    private const string PublicDoorWords =
+        "You are listening through the public door.";
+    private const string WaitingDoorWords =
+        "The Network door is not open yet. " +
+        "You are listening through the public door.";
+    private const string NetworkDoorWords =
+        "You are listening through the Network door.";
+    private const string PremiereDoorWords =
+        "This premiere plays on both doors.";
+    // 0 = follow the saved choice, 1 = waiting example,
+    // 2 = Network example (test only).
+    private int _doorExample;
+
+    private string DoorWords => _doorExample switch
+    {
+        1 => WaitingDoorWords,
+        2 => NetworkDoorWords,
+        _ => _settings.ListeningDoor == "Network"
+            ? WaitingDoorWords : PublicDoorWords
+    };
+
+    private void RefreshDoorIndicator()
+    {
+        var words = DoorWords +
+            (_doorExample == 2 ? " Test example only, not live." : "");
+        DoorText.Text = words;
+        AutomationProperties.SetName(DoorText, words);
+    }
+
+    private void SetListeningDoor(string door)
+    {
+        _settings.ListeningDoor = door;
+        _doorExample = 0;
+        SettingsStore.Save(_settings);
+        RefreshDoorIndicator();
+        RefreshSettingsList();
+        Announce(DoorWords);
+    }
+
+    private void WhichDoorButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshDoorIndicator();
+        Announce(DoorWords +
+            (_doorExample == 2 ? " Test example only, not live." : ""));
+    }
+
+    private void PublicDoorButton_Click(object sender, RoutedEventArgs e) =>
+        SetListeningDoor("Public");
+
+    private void NetworkDoorButton_Click(object sender, RoutedEventArgs e) =>
+        SetListeningDoor("Network");
+
+    private void CycleDoorButton_Click(object sender, RoutedEventArgs e)
+    {
+        _doorExample = (_doorExample + 1) % 3;
+        RefreshDoorIndicator();
+        Announce(_doorExample switch
+        {
+            1 => "Test example only, not live: the Network door " +
+                 "waiting. " + WaitingDoorWords +
+                 " Press Which door am I on to hear it again, " +
+                 "or cycle to the Network example.",
+            2 => "Test example only, not live: the Network door " +
+                 "open. " + NetworkDoorWords +
+                 " Nothing real changed and no sign-in was asked " +
+                 "for. Cycle again to return to your saved door.",
+            _ => "Test example only, not live: back to your saved " +
+                 "door. " + DoorWords
+        });
+    }
+
     private StudioForm _feedback = null!;
     private StudioForm _messageStudio = null!;
     private StudioForm CurrentStudioForm =>
@@ -220,6 +299,7 @@ public partial class MainWindow : Window
         ApplyChatModeLabels();
         ApplyStudioModeLabels();
         ApplyPostTubeModeLabels();
+        RefreshDoorIndicator();
         _chatTimer.Tick += async (_, _) => await PollChatAsync();
         _announcementsTimer.Tick += async (_, _) => await LoadAnnouncementsAsync();
         _scheduleTimer.Tick += async (_, _) => await LoadUpcomingAsync();
@@ -509,12 +589,34 @@ public partial class MainWindow : Window
     {
         SetRadioNav("shows",
             new[] { "All Abilities Gospel", "Ability Corner",
-                    "Back to Radio and Podcasts" }, selected);
+                    "Premieres", "Back to Radio and Podcasts" }, selected);
         Announce("Radio and Podcasts, Shows. Programs: " +
-                 "All Abilities Gospel and Ability Corner. " +
-                 "Enter opens a program. Live Host Chat lives " +
-                 "inside All Abilities Gospel, the live program; " +
-                 "it is closed until the host opens it.");
+                 "All Abilities Gospel, Ability Corner, and " +
+                 "Premieres. Enter opens a program. Live Host " +
+                 "Chat lives inside All Abilities Gospel, the " +
+                 "live program; it is closed until the host " +
+                 "opens it.");
+    }
+
+    // Premieres play on both doors; continued listening after
+    // a premiere is on the Network door. Red Horse Ranch,
+    // January 1, 2027, is the named case.
+    private void ShowPremieres(int selected = 0)
+    {
+        SetRadioNav("premieres",
+            new[] { "Red Horse Ranch, premiering January 1, 2027. " +
+                    PremiereDoorWords,
+                    "Back to Shows" }, selected);
+        EpisodeTextBox.Text =
+            "Red Horse Ranch. First episode premiering " +
+            "January 1, 2027. " + PremiereDoorWords +
+            " After the premiere, continued listening is on " +
+            "the Network door. " + DoorWords;
+        Announce("Radio and Podcasts, Shows, Premieres. " +
+                 "Red Horse Ranch, premiering January 1, 2027. " +
+                 PremiereDoorWords +
+                 " Enter reads the premiere words. Escape " +
+                 "returns to Shows.");
     }
 
     // The chat item names its state plainly where it stands,
@@ -562,6 +664,9 @@ public partial class MainWindow : Window
         {
             case "gospel":
                 ShowShows(0);
+                break;
+            case "premieres":
+                ShowShows(2);
                 break;
             case "shows":
                 ShowTopNav(2, "Radio and Podcasts.");
@@ -628,9 +733,30 @@ public partial class MainWindow : Window
             FocusSelectedItem(ShowsList);
             return;
         }
+        if (item == "Premieres")
+        {
+            ShowPremieres();
+            return;
+        }
+        if (item.StartsWith("Red Horse Ranch"))
+        {
+            EpisodeTextBox.Text =
+                "Red Horse Ranch. First episode premiering " +
+                "January 1, 2027. " + PremiereDoorWords +
+                " After the premiere, continued listening is " +
+                "on the Network door, for people who like it. " +
+                DoorWords;
+            Announce("Red Horse Ranch, premiering January 1, " +
+                     "2027. " + PremiereDoorWords +
+                     " After the premiere, continued listening " +
+                     "is on the Network door. The words are in " +
+                     "the text box below; Tab to it and arrow " +
+                     "to read. Escape returns to Shows.");
+            return;
+        }
         if (item == "Back to Shows")
         {
-            ShowShows(0);
+            ShowShows(_navLevel == "premieres" ? 2 : 0);
             return;
         }
         if (item == "Podcasts")
@@ -2390,7 +2516,9 @@ public partial class MainWindow : Window
         $"Announcements and schedule source: {(AppLiveMode ? "Live station" : "Stub")}",
         $"Notifications: {(_settings.Notifications ? "On" : "Off")}",
         $"Feedback and Message studio source: {(StudioLiveMode ? "Live station" : "Stub")}",
-        $"PostTube source: {(PostTubeLiveMode ? "Live station" : "Stub")}"
+        $"PostTube source: {(PostTubeLiveMode ? "Live station" : "Stub")}",
+        $"Listening door: {(_settings.ListeningDoor == "Network" ? "Network, not open yet" : "Public")}. " +
+            DoorWords
     };
 
     private void RefreshSettingsList()
@@ -2464,6 +2592,14 @@ public partial class MainWindow : Window
                 _settings.PostTubeSource = PostTubeLiveMode ? "Stub" : "Live";
                 ApplyPostTubeModeLabels();
                 Announce(PostTubeLiveMode ? "Live station" : "Stub");
+                break;
+            case 8:
+                _settings.ListeningDoor =
+                    _settings.ListeningDoor == "Network"
+                        ? "Public" : "Network";
+                _doorExample = 0;
+                RefreshDoorIndicator();
+                Announce(DoorWords);
                 break;
         }
         SettingsStore.Save(_settings);
