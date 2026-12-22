@@ -28,6 +28,11 @@ public sealed class AppSettings
     // Stable per-install id, sent on requests made without
     // joining chat so the station can rate-limit by it.
     public string ChatClientId { get; set; } = "";
+    // Announcements/schedule source: "Stub" (default) or "Live".
+    public string AppSource { get; set; } = "Stub";
+    public bool Notifications { get; set; } = true;
+    // Seen ids, so a new item notifies once and never repeats.
+    public List<string> SeenItemIds { get; set; } = new();
 }
 
 public static class SettingsStore
@@ -204,7 +209,7 @@ public static class Station
 
     static Station()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.9");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.10");
     }
 
     public static async Task<string?> FetchTitleAsync()
