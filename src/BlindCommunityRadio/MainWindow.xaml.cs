@@ -16,6 +16,13 @@ public partial class MainWindow : Window
         "Prayer Requests", "Feedback", "Message studio", "Birthdays", "Settings"
     };
     private bool _inChat;
+    // Slice 5 placement: Radio and Podcasts -> Shows -> program
+    // -> Live Host Chat inside the program. _navLevel names where
+    // the RadioNavList menu currently stands so Back and Escape
+    // return one level, and _abilityReturn remembers whether
+    // Ability Corner was entered from Podcasts or from Shows.
+    private string _navLevel = "top";
+    private string _abilityReturn = "Podcasts";
     private string _radioCategory = "Radio";
     private int? _season;
 
@@ -116,7 +123,7 @@ public partial class MainWindow : Window
         SectionsList.SelectedIndex = 0;
         SectionsList.SelectionChanged += (_, _) => ShowSection(SectionsList.SelectedIndex);
         SectionsList.PreviewKeyDown += List_PreviewKeyDown;
-        RadioNavList.ItemsSource = new[] { "Radio", "Podcasts", "Live Host Chat" };
+        RadioNavList.ItemsSource = new[] { "Radio", "Podcasts", "Shows" };
         RadioNavList.SelectedIndex = 0;
         RadioNavList.PreviewKeyDown += List_PreviewKeyDown;
         RadioNavList.PreviewKeyDown += RadioNav_PreviewKeyDown;
@@ -324,7 +331,17 @@ public partial class MainWindow : Window
                  SectionsList.SelectedIndex == 1 &&
                  !SectionsList.IsKeyboardFocusWithin)
         {
-            BackToRadio();
+            BackToGospelProgram();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape &&
+                 SectionsList.SelectedIndex == 1 &&
+                 !SectionsList.IsKeyboardFocusWithin &&
+                 _navLevel != "top" &&
+                 (RadioNavList.IsKeyboardFocusWithin ||
+                  ShowsList.IsKeyboardFocusWithin))
+        {
+            BackOneNavLevel();
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && !SectionsList.IsKeyboardFocusWithin)
@@ -444,6 +461,102 @@ public partial class MainWindow : Window
         ShowEpisodeSummary();
     }
 
+    private void SetRadioNav(string level, string[] items, int selected)
+    {
+        _navLevel = level;
+        RadioNavList.ItemsSource = items;
+        RadioNavList.SelectedIndex = selected;
+        FocusSelectedItem(RadioNavList);
+    }
+
+    private void ShowTopNav(int selected, string announce)
+    {
+        SetRadioNav("top", new[] { "Radio", "Podcasts", "Shows" }, selected);
+        Announce(announce);
+    }
+
+    private void ShowPodcasts()
+    {
+        SetRadioNav("podcasts",
+            new[] { "Ability Corner", "Back to Radio and Podcasts" }, 0);
+        Announce("Radio and Podcasts, Podcasts. Ability Corner. " +
+                 "Enter opens its seasons.");
+    }
+
+    private void ShowShows(int selected = 0)
+    {
+        SetRadioNav("shows",
+            new[] { "All Abilities Gospel", "Ability Corner",
+                    "Back to Radio and Podcasts" }, selected);
+        Announce("Radio and Podcasts, Shows. Programs: " +
+                 "All Abilities Gospel and Ability Corner. " +
+                 "Enter opens a program. Live Host Chat lives " +
+                 "inside All Abilities Gospel, the live program; " +
+                 "it is closed until the host opens it.");
+    }
+
+    // The chat item names its state plainly where it stands,
+    // inside the program: closed until the host opens it, open
+    // only when the host has opened it, not answering in live
+    // mode when the station service does not answer.
+    private string ChatNavItem =>
+        _chatState is null
+            ? "Live Host Chat, closed until the host opens it"
+            : _chatState.ErrorCode == "not_answering"
+                ? "Live Host Chat, not answering yet"
+                : _chatState.State == ChatRoomState.Closed
+                    ? "Live Host Chat, closed until the host opens it"
+                    : "Live Host Chat, open";
+
+    private void ShowGospelProgram(int selected = 0, string? announce = null)
+    {
+        SetRadioNav("gospel",
+            new[] { "Broadcasts", ChatNavItem, "Back to Shows" }, selected);
+        Announce(announce ??
+            "Radio and Podcasts, Shows, All Abilities Gospel. " +
+            "Broadcasts, and Live Host Chat inside this program. " +
+            (_chatState is not null &&
+             _chatState.State != ChatRoomState.Closed &&
+             _chatState.ErrorCode is null
+                ? "Chat is open; the host has opened it."
+                : "Chat is closed until the host opens it."));
+    }
+
+    private void BackOneNavLevel()
+    {
+        // From an episode list, Escape first returns to the menu
+        // that opened it: the Gospel program, or the seasons.
+        if (ShowsList.IsKeyboardFocusWithin && _navLevel == "gospel")
+        {
+            ShowGospelProgram(0);
+            return;
+        }
+        if (ShowsList.IsKeyboardFocusWithin && _navLevel == "seasons")
+        {
+            ShowSeasons();
+            return;
+        }
+        switch (_navLevel)
+        {
+            case "gospel":
+                ShowShows(0);
+                break;
+            case "shows":
+                ShowTopNav(2, "Radio and Podcasts.");
+                break;
+            case "podcasts":
+                ShowTopNav(1, "Radio and Podcasts.");
+                break;
+            case "seasons":
+                if (_abilityReturn == "Shows") ShowShows(1);
+                else ShowPodcasts();
+                break;
+            default:
+                ShowTopNav(0, "Radio and Podcasts.");
+                break;
+        }
+    }
+
     private void RadioNav_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter)
@@ -452,42 +565,71 @@ public partial class MainWindow : Window
         }
         e.Handled = true;
         var item = RadioNavList.SelectedItem?.ToString() ?? "";
-        if (item == "Live Host Chat")
+        if (item.StartsWith("Live Host Chat"))
         {
             _inChat = true;
             ShowSection(1);
+            Announce("Radio and Podcasts, Shows, All Abilities " +
+                     "Gospel, Live Host Chat, inside this program.");
             (LiveMode ? (UIElement)ReadGuidelinesButton
                       : CycleStubButton).Focus();
             return;
         }
+        if (item == "Shows")
+        {
+            ShowShows();
+            return;
+        }
+        if (item == "All Abilities Gospel")
+        {
+            ShowGospelProgram();
+            return;
+        }
+        if (item == "Broadcasts")
+        {
+            _radioCategory = "Radio";
+            _season = null;
+            if (!_showsLoaded)
+            {
+                _ = LoadShowsAsync();
+            }
+            else
+            {
+                PopulateEpisodes();
+            }
+            var broadcastCount =
+                (ShowsList.ItemsSource as System.Collections.ICollection)?.Count ?? 0;
+            Announce($"Radio and Podcasts, Shows, All Abilities Gospel, " +
+                     $"Broadcasts. {broadcastCount} broadcasts. Arrow " +
+                     "through them; Enter plays or stops. Escape " +
+                     "returns to the program.");
+            FocusSelectedItem(ShowsList);
+            return;
+        }
+        if (item == "Back to Shows")
+        {
+            ShowShows(0);
+            return;
+        }
         if (item == "Podcasts")
         {
-            RadioNavList.ItemsSource = new[]
-                { "Ability Corner", "Back to Radio and Podcasts" };
-            RadioNavList.SelectedIndex = 0;
-            FocusSelectedItem(RadioNavList);
-            Announce("Podcasts. Ability Corner. Enter opens its seasons.");
+            ShowPodcasts();
             return;
         }
         if (item == "Back to Podcasts")
         {
-            RadioNavList.ItemsSource = new[]
-                { "Ability Corner", "Back to Radio and Podcasts" };
-            RadioNavList.SelectedIndex = 0;
-            FocusSelectedItem(RadioNavList);
-            Announce("Podcasts. Ability Corner. Enter opens its seasons.");
+            ShowPodcasts();
             return;
         }
         if (item == "Back to Radio and Podcasts")
         {
-            RadioNavList.ItemsSource = new[] { "Radio", "Podcasts", "Live Host Chat" };
-            RadioNavList.SelectedIndex = 1;
-            FocusSelectedItem(RadioNavList);
-            Announce("Radio and Podcasts.");
+            ShowTopNav(_navLevel == "shows" ? 2 : 1,
+                       "Radio and Podcasts.");
             return;
         }
         if (item == "Ability Corner")
         {
+            _abilityReturn = _navLevel == "shows" ? "Shows" : "Podcasts";
             _radioCategory = "Podcasts";
             if (!_showsLoaded)
             {
@@ -517,7 +659,9 @@ public partial class MainWindow : Window
             ShowSeasons();
             return;
         }
+        // Radio: Gospel broadcasts, as before.
         _radioCategory = "Radio";
+        _season = null;
         if (!_showsLoaded)
         {
             _ = LoadShowsAsync();
@@ -543,28 +687,43 @@ public partial class MainWindow : Window
             .Where(e => e.Show == "Ability Corner" && e.Season is not null)
             .Select(e => e.Season!.Value).Distinct().OrderBy(s => s).ToList();
         var items = seasons.Select(s => $"Season {s}").ToList();
-        items.Add("Back to Podcasts");
+        items.Add(_abilityReturn == "Shows"
+            ? "Back to Shows" : "Back to Podcasts");
+        _navLevel = "seasons";
         RadioNavList.ItemsSource = items;
         RadioNavList.SelectedIndex = 0;
         FocusSelectedItem(RadioNavList);
+        var breadcrumb = _abilityReturn == "Shows"
+            ? "Radio and Podcasts, Shows, Ability Corner. "
+            : "Ability Corner. ";
         Announce(seasons.Count == 0
-            ? "Ability Corner. Loading seasons from the podcast feed."
-            : $"Ability Corner. Choose a season: " +
+            ? breadcrumb + "Loading seasons from the podcast feed."
+            : breadcrumb + "Choose a season: " +
               string.Join(", ", seasons.Select(s => $"Season {s}")) +
               ". Enter opens that season's episodes.");
     }
 
-    private void BackToRadio()
+    // Leaving chat returns to the program it lives inside, with
+    // the chat item selected and its state named plainly.
+    private void BackToGospelProgram()
     {
         _inChat = false;
         _chatTimer.Stop();
         ShowSection(1);
-        FocusSelectedItem(RadioNavList);
-        Announce("Radio and Podcasts.");
+        ShowGospelProgram(selected: 1,
+            announce: "Radio and Podcasts, Shows, All Abilities " +
+                      "Gospel. " +
+                      (_chatState is not null &&
+                       _chatState.State != ChatRoomState.Closed &&
+                       _chatState.ErrorCode is null
+                          ? "Live Host Chat is open; the host has opened it."
+                          : _chatState?.ErrorCode == "not_answering"
+                              ? "Live Host Chat is not answering yet."
+                              : "Live Host Chat is closed until the host opens it."));
     }
 
     private void BackToRadioButton_Click(object sender, RoutedEventArgs e) =>
-        BackToRadio();
+        BackToGospelProgram();
 
     // ---- Listen ----
 
@@ -638,9 +797,11 @@ public partial class MainWindow : Window
             _episodes = await Station.FetchEpisodesAsync();
             PopulateEpisodes();
             Announce($"Radio and Podcasts loaded. {_episodes.Count} episodes. " +
-                     "Radio holds All Abilities Gospel. Podcasts holds " +
-                     "Ability Corner. Live Host Chat is here too, under " +
-                     "Radio and Podcasts. Enter on a menu item opens it.");
+                     "Radio holds All Abilities Gospel broadcasts. " +
+                     "Podcasts holds Ability Corner. Shows holds the " +
+                     "programs, and Live Host Chat lives inside All " +
+                     "Abilities Gospel there, closed until the host " +
+                     "opens it. Enter on a menu item opens it.");
         }
         catch (Exception ex)
         {
@@ -1342,7 +1503,8 @@ public partial class MainWindow : Window
         RetrySendButton.Visibility = Visibility.Collapsed;
         RetryRequestButton.Visibility = Visibility.Collapsed;
         ChatIntroText.Text = live
-            ? "Live host chat, from the station address in Settings. " +
+            ? "Live host chat, inside All Abilities Gospel, from the " +
+              "station address in Settings. " +
               "The chat is the host's to open during a live show, for " +
               "a question to the listeners or a chill-and-chat time. " +
               "Some shows carry no chat. Prayer and song requests " +
@@ -1351,7 +1513,8 @@ public partial class MainWindow : Window
               "Prayer always has its own Prayer Requests section. If the " +
               "station service is not answering, this screen says so " +
               "plainly and nothing is sent."
-            : "Live host chat is not live yet. The studio side is " +
+            : "Live host chat, inside All Abilities Gospel, is not " +
+              "live yet. The studio side is " +
               "still being built, so this screen runs on test " +
               "examples only, plainly labeled, and nothing you do " +
               "here reaches the studio, and messages here are test " +
