@@ -519,25 +519,16 @@ public partial class MainWindow : Window
                 var modes = new[] { "Immersive", "Balanced", "Mono" };
                 var at = Array.IndexOf(modes, _settings.HearingMode);
                 _settings.HearingMode = modes[(at + direction + modes.Length) % modes.Length];
-                Announce($"Hearing mode: {_settings.HearingMode}. " + _settings.HearingMode switch
-                {
-                    "Balanced" => "Stereo that leans toward one ear; levels only.",
-                    "Mono" => "Everything folded to both ears, so nothing is missed.",
-                    _ => "Full stereo, unchanged."
-                });
+                Announce(_settings.HearingMode);
                 break;
             case 1:
                 _settings.BalanceStep = Math.Clamp(_settings.BalanceStep + direction, 0, 20);
-                Announce($"Balance step: {_settings.BalanceStep} of 20" +
-                         (_settings.BalanceStep == 10 ? ", centre." :
-                          _settings.BalanceStep < 10 ? ", leaning left." : ", leaning right.") +
-                         (_settings.HearingMode == "Immersive"
-                             ? " It rests under Immersive and is live under Balanced and Mono."
-                             : ""));
+                Announce($"{_settings.BalanceStep}" +
+                         (_settings.BalanceStep == 10 ? ", centre" : ""));
                 break;
             case 2:
                 _settings.WordsShown = !_settings.WordsShown;
-                Announce($"Words shown: {(_settings.WordsShown ? "On" : "Off")}.");
+                Announce(_settings.WordsShown ? "On" : "Off");
                 break;
         }
         SettingsStore.Save(_settings);
