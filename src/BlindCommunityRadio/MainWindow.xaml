@@ -109,7 +109,7 @@
                            AutomationProperties.Name="Live Host Chat" />
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                        <TextBlock x:Name="ChatIntroText" TextWrapping="Wrap" Margin="0,0,0,12"
                                    Text="Live host chat is not live yet. The studio side is still being built, so this screen runs on test examples only, plainly labeled, and nothing you do here reaches the studio, and messages here are test examples only. The chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer and song requests have their own switch, separate from chat, private by default and aired only when the sender says they may. Prayer always has the Connect door below. The prayer and song request form on this screen is a test example only; the Connect prayer form further down is the real any-time prayer road to the studio." />
                         <TextBlock x:Name="ChatStateText" TextWrapping="Wrap" Margin="0,0,0,4"
                                    Text="Not live yet. Test example: chat is closed."
@@ -145,7 +145,7 @@
                                 HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
                                 Click="JoinChatButton_Click" />
                         <StackPanel x:Name="MessagesPanel" Visibility="Collapsed">
-                            <TextBlock Text="Messages (test examples, not live)" FontSize="14" Margin="0,0,0,8" />
+                            <TextBlock x:Name="MessagesHeading" Text="Messages (test examples, not live)" FontSize="14" Margin="0,0,0,8" />
                             <ListBox x:Name="MessagesList" Height="180" Margin="0,0,0,8"
                                      AutomationProperties.Name="Chat messages, test examples, not live" />
                             <Button x:Name="RefreshMessagesButton"
@@ -153,7 +153,7 @@
                                     AutomationProperties.Name="Refresh messages, F5, test only, not live"
                                     HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
                                     Click="RefreshMessagesButton_Click" />
-                            <TextBlock Text="Your message (test only, not live; nothing reaches the studio)" TextWrapping="Wrap" />
+                            <TextBlock x:Name="MessageLabel" Text="Your message (test only, not live; nothing reaches the studio)" TextWrapping="Wrap" />
                             <TextBox x:Name="MessageBox" Margin="0,0,0,8"
                                      AutomationProperties.Name="Your message, test only, not live" />
                             <Button x:Name="SendMessageButton"
@@ -168,8 +168,8 @@
                                     Visibility="Collapsed"
                                     Click="RetrySendButton_Click" />
                         </StackPanel>
-                        <TextBlock Text="Prayer and song requests (test only, not live)" FontSize="14" Margin="0,0,0,8" />
-                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                        <TextBlock x:Name="RequestHeading" Text="Prayer and song requests (test only, not live)" FontSize="14" Margin="0,0,0,8" />
+                        <TextBlock x:Name="RequestIntro" TextWrapping="Wrap" Margin="0,0,0,8"
                                    Text="Test example only: nothing sent here reaches the studio. Requests have their own switch, separate from chat, so they can be open while chat is closed. A request is private by default and goes on air only if you say it may." />
                         <TextBlock Text="This request is a" />
                         <ComboBox x:Name="RequestKindBox" Margin="0,0,0,8"
@@ -180,7 +180,7 @@
                         <TextBlock Text="Your name (optional)" />
                         <TextBox x:Name="RequestNameBox" Margin="0,0,0,8"
                                  AutomationProperties.Name="Your name for the request, optional" />
-                        <TextBlock Text="Your prayer or song request (test only, not live)" TextWrapping="Wrap" />
+                        <TextBlock x:Name="RequestTextLabel" Text="Your prayer or song request (test only, not live)" TextWrapping="Wrap" />
                         <TextBox x:Name="RequestTextBox" Height="80" Margin="0,0,0,8"
                                  AcceptsReturn="True" TextWrapping="Wrap"
                                  AutomationProperties.Name="Your prayer or song request, test only, not live" />
@@ -267,6 +267,8 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Grid.Row="0" Text="Settings" FontSize="16" Margin="0,0,0,8"
                            AutomationProperties.Name="Settings" />
@@ -274,6 +276,10 @@
                            Text="Arrow through the settings. Left and Right change the selected setting, and each change is saved and applied right away. Fit the hearing choices by ear, with the radio playing something you know; nothing is prescribed." />
                 <ListBox Grid.Row="2" x:Name="SettingsList"
                          AutomationProperties.Name="Settings list" />
+                <TextBlock Grid.Row="3" Margin="0,12,0,4" TextWrapping="Wrap"
+                           Text="Live chat base address (used only when Chat source is Live station; Enter saves)" />
+                <TextBox Grid.Row="4" x:Name="ChatBaseAddressBox"
+                         AutomationProperties.Name="Live chat base address. Enter saves." />
             </Grid>
         </Grid>
 

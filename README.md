@@ -6,7 +6,7 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.5 — live host chat slice 3 (requests, local stub).
+Version 0.1.6 — stub-to-live switch for live host chat.
 
 ## The places
 
@@ -31,9 +31,22 @@ Version 0.1.5 — live host chat slice 3 (requests, local stub).
   times.
 - **Listening Updates** — the Various Abilities Listening Updates
   page as a native readable screen, fetched from the website.
-- **Live Host Chat** — slices 1–3, state, door, messages, and requests,
-  against a local
-  stub. The station chat service is not live yet, so the screen
+- **Live Host Chat** — slices 1–3, state, door, messages, and
+  requests, plus the stub-to-live switch (v0.1.6). Settings
+  carries one Chat source setting, Stub (the default) or Live
+  station, and an editable live base address (default
+  https://blindcommunityradio.org/api/chat/v1/, endpoints
+  state, guidelines, join, messages, requests). Live mode is a
+  real HTTPS/JSON client in the filed v1 shape with a 10-second
+  timeout: state polled every 5 seconds, guidelines fetched and
+  accepted before joining, display-name join, messages with
+  client_message_id dedupe, and requests carrying a session
+  token when joined or the app's stable client_id when not, so
+  joining chat is never required to send a request. The station
+  service does not answer yet, so live mode says plainly "Live
+  host chat is not answering yet" and never falls back to stub
+  examples; the test button and examples exist only in stub
+  mode, and labels follow the switch. In stub mode the screen
   runs on plainly labeled test examples and nothing reaches the
   studio: chat state (closed, question with the host's prompt, or
   chill) polled every 5 seconds in the filed v1 shape, requests
@@ -71,7 +84,9 @@ Version 0.1.5 — live host chat slice 3 (requests, local stub).
   as the average of the two sides), balance step 0–20 with centre
   at 10 (only quiets the other ear, never boosts; live under
   Balanced and Mono, rests under Immersive), and words shown
-  on/off where words exist. Saved in
+  on/off where words exist, the Chat source stub-to-live
+  switch (Stub default, or Live station; announced by value
+  only), and the live chat base address. Saved in
   `%LocalAppData%\BlindCommunityRadio\settings.json` and applied
   in the playback pipeline for both the stream and episodes.
 
@@ -94,11 +109,13 @@ Version 0.1.5 — live host chat slice 3 (requests, local stub).
 
 ## Honest limits
 
-- Live host chat is not live; slices 1–3 run on a local stub
-  and say so everywhere, including the prayer and song request
-  form. Real prayer requests use the existing Connect form
-  endpoint meanwhile; real song requests wait for the station
-  service.
+- The station chat service is not answering yet. Stub mode
+  (the default) runs slices 1–3 on local test examples and says
+  so everywhere; live mode points at the station address and
+  says plainly when it does not answer. The hosts-only test is
+  the Settings switch flip, not a rebuild. Real prayer
+  requests use the existing Connect form endpoint meanwhile;
+  real song requests wait for the station service.
 - Live words/captions for the stream are not here yet; the app
   says so plainly. Recorded shows carry captions and words.
 - A Windows computer has no vibration motor, so the felt channel

@@ -18,6 +18,15 @@ public sealed class AppSettings
     // presented again only if the version rises.
     public string ChatDisplayName { get; set; } = "";
     public int AcceptedGuidelinesVersion { get; set; }
+    // Stub-to-live switch: "Stub" (default, test examples only)
+    // or "Live" (the real station address). Defaulting to stub
+    // keeps the hosts-only test a switch flip, not a rebuild.
+    public string ChatSource { get; set; } = "Stub";
+    public string ChatBaseAddress { get; set; } =
+        "https://blindcommunityradio.org/api/chat/v1/";
+    // Stable per-install id, sent on requests made without
+    // joining chat so the station can rate-limit by it.
+    public string ChatClientId { get; set; } = "";
 }
 
 public static class SettingsStore

@@ -8,8 +8,11 @@ namespace BlindCommunityRadio;
 // their own switch, display-name-only joining after accepting the
 // guidelines). Nothing here talks to the studio, no message goes
 // anywhere, and every surface that shows this says so plainly.
-// When the station service answers, StubChatService is replaced by
-// a real client with the same shape.
+// v0.1.6 adds the stub-to-live switch: LiveChatService speaks
+// the same filed v1 shape over real HTTPS/JSON to the station
+// address in Settings. Stub stays the default and is plainly
+// labeled test only; live mode never pretends the stub is the
+// studio, and until the service answers it says so plainly.
 
 public enum ChatRoomState
 {
@@ -50,6 +53,8 @@ public static class ChatErrors
     // Every error the stub can return, in plain words.
     public static string PlainWords(string code) => code switch
     {
+        "not_answering" =>
+            "Live host chat is not answering yet.",
         "unreachable" =>
             "The chat service could not be reached. Nothing was sent. Try again in a little while.",
         "name_taken" =>
@@ -68,14 +73,39 @@ public static class ChatErrors
     };
 }
 
-public sealed record JoinResult(bool Joined, string? ErrorCode);
+public sealed record JoinResult(
+    bool Joined, string? ErrorCode, string? SessionToken = null);
+
+public sealed record GuidelinesResult(
+    int Version, IReadOnlyList<string> Paragraphs, string? ErrorCode);
+
+// One shape, two sources: the local stub (test examples) and
+// the live station service. The app picks by the Settings
+// chat-source switch; everything above this line is shared.
+public interface IChatService
+{
+    Task<ChatState> GetStateAsync();
+    Task<GuidelinesResult> GetGuidelinesAsync();
+    Task<JoinResult> JoinAsync(
+        string displayName, int guidelinesVersion, string clientId);
+    void ResetForJoin(string displayName);
+    Task<MessagesResult> GetMessagesAsync(string? sessionToken);
+    Task<SendResult> SendAsync(string? sessionToken,
+        string displayName, string text, string clientMessageId);
+    Task<RequestResult> SubmitRequestAsync(
+        RequestKind kind, string text, string? name,
+        bool mayBeAired, string clientRequestId,
+        string clientId, string? sessionToken);
+}
 
 public sealed record ChatMessage(
     string Id, string? ClientMessageId, string Sender, string Text,
-    bool IsOwn = false)
+    bool IsOwn = false, bool TestOnly = true)
 {
     public override string ToString() => IsOwn
-        ? $"{Sender} (you, test only, not live): {Text}"
+        ? TestOnly
+            ? $"{Sender} (you, test only, not live): {Text}"
+            : $"{Sender} (you): {Text}"
         : $"{Sender}: {Text}";
 }
 
@@ -90,7 +120,7 @@ public enum RequestKind { Prayer, Song }
 public sealed record RequestResult(
     bool Sent, bool Duplicate, string? ErrorCode);
 
-public sealed class StubChatService
+public sealed class StubChatService : IChatService
 {
     // Example responses covering every state and error code.
     // Kenneth cycles through them with the clearly labeled test
@@ -146,7 +176,12 @@ public sealed class StubChatService
 
     // Display name only, no account. The stub joins only when the
     // example room is open and carries no join error.
-    public Task<JoinResult> JoinAsync(string displayName)
+    public Task<GuidelinesResult> GetGuidelinesAsync() =>
+        Task.FromResult(new GuidelinesResult(
+            ChatGuidelines.DraftVersion, ChatGuidelines.Paragraphs, null));
+
+    public Task<JoinResult> JoinAsync(
+        string displayName, int guidelinesVersion, string clientId)
     {
         var state = Scenarios[_scenario].State;
         if (state.ErrorCode is "name_taken" or "session_expired"
@@ -170,7 +205,7 @@ public sealed class StubChatService
     // A fresh opening each join. The stub seeds more than 100
     // example messages so the most-recent-100 rule is exercised;
     // GetMessagesAsync returns only the last 100.
-    public void ResetMessages(string displayName)
+    public void ResetForJoin(string displayName)
     {
         _messages.Clear();
         _byClientId.Clear();
@@ -227,7 +262,7 @@ public sealed class StubChatService
     // a message arrives, another arrives, one is removed
     // silently, then the host speaks. Removal is never
     // announced by the app; the message simply is gone.
-    public Task<MessagesResult> GetMessagesAsync()
+    public Task<MessagesResult> GetMessagesAsync(string? sessionToken)
     {
         var error = MessageError();
         if (error is not null)
@@ -267,7 +302,7 @@ public sealed class StubChatService
     // dropped connection never doubles the message: the stub
     // (and the live service) returns the first copy and marks
     // the retry a duplicate.
-    public Task<SendResult> SendAsync(
+    public Task<SendResult> SendAsync(string? sessionToken,
         string displayName, string text, string clientMessageId)
     {
         if (_byClientId.TryGetValue(clientMessageId, out var existing))
@@ -295,8 +330,11 @@ public sealed class StubChatService
 
     public Task<RequestResult> SubmitRequestAsync(
         RequestKind kind, string text, string? name,
-        bool mayBeAired, string clientRequestId)
+        bool mayBeAired, string clientRequestId,
+        string clientId, string? sessionToken)
     {
+        // The stub accepts the app client_id on unjoined
+        // requests, exactly as the filed shape now does.
         if (_requestsByClientId.ContainsKey(clientRequestId))
         {
             return Task.FromResult(new RequestResult(true, true, null));
@@ -347,4 +385,361 @@ public static class ChatGuidelines
         "given at the time. These guidelines are the explanation, " +
         "so please read them before joining."
     };
+}
+
+// ---- Live station client (filed v1 shape, real HTTPS/JSON) ----
+// Endpoints under the Settings base address: state, guidelines,
+// join, messages, requests. 10-second timeout. Until the
+// station service answers, every call returns not_answering
+// and the app says plainly that live host chat is not
+// answering yet; it never falls back to stub examples.
+public sealed class LiveChatService : IChatService
+{
+    private readonly Func<string> _baseAddress;
+    private static readonly System.Net.Http.HttpClient Http = new()
+    {
+        Timeout = TimeSpan.FromSeconds(10)
+    };
+
+    static LiveChatService()
+    {
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "BlindCommunityRadio-Windows/0.1.6");
+    }
+
+    public LiveChatService(Func<string> baseAddress) =>
+        _baseAddress = baseAddress;
+
+    private string Url(string endpoint)
+    {
+        var baseAddress = _baseAddress().Trim();
+        if (!baseAddress.EndsWith('/'))
+        {
+            baseAddress += "/";
+        }
+        return baseAddress + endpoint;
+    }
+
+    private async Task<System.Text.Json.JsonDocument?> CallAsync(
+        System.Net.Http.HttpMethod method, string endpoint,
+        object? body = null, string? sessionToken = null)
+    {
+        using var request = new System.Net.Http.HttpRequestMessage(
+            method, Url(endpoint));
+        if (sessionToken is not null)
+        {
+            request.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue(
+                    "Bearer", sessionToken);
+        }
+        if (body is not null)
+        {
+            request.Content = new System.Net.Http.StringContent(
+                System.Text.Json.JsonSerializer.Serialize(body),
+                System.Text.Encoding.UTF8, "application/json");
+        }
+        using var response = await Http.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+        try
+        {
+            return System.Text.Json.JsonDocument.Parse(text);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string? Str(System.Text.Json.JsonElement e,
+        params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (e.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                e.TryGetProperty(name, out var v) &&
+                v.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                return v.GetString();
+            }
+        }
+        return null;
+    }
+
+    private static bool Bool(System.Text.Json.JsonElement e,
+        params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (e.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                e.TryGetProperty(name, out var v) &&
+                v.ValueKind is System.Text.Json.JsonValueKind.True
+                    or System.Text.Json.JsonValueKind.False)
+            {
+                return v.GetBoolean();
+            }
+        }
+        return false;
+    }
+
+    private static int Int(System.Text.Json.JsonElement e, int fallback,
+        params string[] names)
+    {
+        foreach (var name in names)
+        {
+            if (e.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                e.TryGetProperty(name, out var v) &&
+                v.ValueKind == System.Text.Json.JsonValueKind.Number &&
+                v.TryGetInt32(out var n))
+            {
+                return n;
+            }
+        }
+        return fallback;
+    }
+
+    private static string? ErrorOf(System.Text.Json.JsonDocument? doc) =>
+        doc is null ? "not_answering"
+        : Str(doc.RootElement, "error", "error_code", "code");
+
+    public async Task<ChatState> GetStateAsync()
+    {
+        try
+        {
+            using var doc = await CallAsync(
+                System.Net.Http.HttpMethod.Get, "state");
+            if (doc is null)
+            {
+                return new ChatState(ChatRoomState.Closed, null,
+                    false, ChatGuidelines.DraftVersion, "not_answering");
+            }
+            var root = doc.RootElement;
+            var error = ErrorOf(doc);
+            var state = Str(root, "state", "chat_state") switch
+            {
+                "question" => ChatRoomState.Question,
+                "chill" => ChatRoomState.Chill,
+                _ => ChatRoomState.Closed
+            };
+            return new ChatState(state,
+                Str(root, "host_prompt", "prompt", "question"),
+                Bool(root, "requests_open", "requestsOpen"),
+                Int(root, ChatGuidelines.DraftVersion,
+                    "guidelines_version", "guidelinesVersion"),
+                error);
+        }
+        catch
+        {
+            return new ChatState(ChatRoomState.Closed, null, false,
+                ChatGuidelines.DraftVersion, "not_answering");
+        }
+    }
+
+    public async Task<GuidelinesResult> GetGuidelinesAsync()
+    {
+        try
+        {
+            using var doc = await CallAsync(
+                System.Net.Http.HttpMethod.Get, "guidelines");
+            if (doc is null || ErrorOf(doc) is not null)
+            {
+                return new GuidelinesResult(ChatGuidelines.DraftVersion,
+                    Array.Empty<string>(),
+                    ErrorOf(doc) ?? "not_answering");
+            }
+            var root = doc.RootElement;
+            var paragraphs = new List<string>();
+            if (root.TryGetProperty("paragraphs", out var list) &&
+                list.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var item in list.EnumerateArray())
+                {
+                    if (item.ValueKind ==
+                        System.Text.Json.JsonValueKind.String)
+                    {
+                        paragraphs.Add(item.GetString() ?? "");
+                    }
+                }
+            }
+            else if (Str(root, "text", "guidelines") is { } text)
+            {
+                paragraphs.AddRange(text.Split(
+                    new[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries));
+            }
+            return new GuidelinesResult(
+                Int(root, ChatGuidelines.DraftVersion,
+                    "version", "guidelines_version"),
+                paragraphs, null);
+        }
+        catch
+        {
+            return new GuidelinesResult(ChatGuidelines.DraftVersion,
+                Array.Empty<string>(), "not_answering");
+        }
+    }
+
+    public async Task<JoinResult> JoinAsync(
+        string displayName, int guidelinesVersion, string clientId)
+    {
+        try
+        {
+            using var doc = await CallAsync(
+                System.Net.Http.HttpMethod.Post, "join", new
+                {
+                    display_name = displayName,
+                    guidelines_version = guidelinesVersion,
+                    client_id = clientId
+                });
+            if (doc is null)
+            {
+                return new JoinResult(false, "not_answering");
+            }
+            if (ErrorOf(doc) is { } error)
+            {
+                return new JoinResult(false, error);
+            }
+            return new JoinResult(true, null,
+                Str(doc.RootElement, "session_token", "token", "session"));
+        }
+        catch
+        {
+            return new JoinResult(false, "not_answering");
+        }
+    }
+
+    public void ResetForJoin(string displayName)
+    {
+        // Live room is the station's; nothing local to seed.
+    }
+
+    private static ChatMessage ParseMessage(
+        System.Text.Json.JsonElement e) => new(
+        Str(e, "id", "message_id") ?? Guid.NewGuid().ToString("N"),
+        Str(e, "client_message_id"),
+        Str(e, "sender", "display_name", "name") ?? "Listener",
+        Str(e, "text", "message", "body") ?? "",
+        Bool(e, "is_own", "own"),
+        TestOnly: false);
+
+    public async Task<MessagesResult> GetMessagesAsync(string? sessionToken)
+    {
+        try
+        {
+            using var doc = await CallAsync(
+                System.Net.Http.HttpMethod.Get, "messages",
+                sessionToken: sessionToken);
+            if (doc is null)
+            {
+                return new MessagesResult(
+                    Array.Empty<ChatMessage>(), "not_answering");
+            }
+            if (ErrorOf(doc) is { } error)
+            {
+                return new MessagesResult(
+                    Array.Empty<ChatMessage>(), error);
+            }
+            var root = doc.RootElement;
+            var list = root.ValueKind ==
+                       System.Text.Json.JsonValueKind.Array
+                ? root
+                : root.TryGetProperty("messages", out var m)
+                    ? m : default;
+            var messages = new List<ChatMessage>();
+            if (list.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var item in list.EnumerateArray())
+                {
+                    messages.Add(ParseMessage(item));
+                }
+            }
+            return new MessagesResult(
+                messages.TakeLast(100).ToList(), null);
+        }
+        catch
+        {
+            return new MessagesResult(
+                Array.Empty<ChatMessage>(), "not_answering");
+        }
+    }
+
+    public async Task<SendResult> SendAsync(string? sessionToken,
+        string displayName, string text, string clientMessageId)
+    {
+        try
+        {
+            using var doc = await CallAsync(
+                System.Net.Http.HttpMethod.Post, "messages", new
+                {
+                    session_token = sessionToken,
+                    display_name = displayName,
+                    text,
+                    client_message_id = clientMessageId
+                }, sessionToken);
+            if (doc is null)
+            {
+                return new SendResult(false, false, null, "not_answering");
+            }
+            if (ErrorOf(doc) is { } error)
+            {
+                return new SendResult(false, false, null, error);
+            }
+            ChatMessage? message = null;
+            if (doc.RootElement.TryGetProperty("message", out var m) &&
+                m.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                message = ParseMessage(m) with { IsOwn = true };
+            }
+            message ??= new ChatMessage(
+                Str(doc.RootElement, "id", "message_id") ?? clientMessageId,
+                clientMessageId, displayName, text,
+                IsOwn: true, TestOnly: false);
+            return new SendResult(true,
+                Bool(doc.RootElement, "duplicate"), message, null);
+        }
+        catch
+        {
+            return new SendResult(false, false, null, "not_answering");
+        }
+    }
+
+    // Requests accept a session token when joined, or the app
+    // client_id when not; joining chat is never required.
+    public async Task<RequestResult> SubmitRequestAsync(
+        RequestKind kind, string text, string? name,
+        bool mayBeAired, string clientRequestId,
+        string clientId, string? sessionToken)
+    {
+        try
+        {
+            using var doc = await CallAsync(
+                System.Net.Http.HttpMethod.Post, "requests", new
+                {
+                    kind = kind == RequestKind.Song ? "song" : "prayer",
+                    text,
+                    name,
+                    display_name = name,
+                    may_be_aired = mayBeAired,
+                    client_request_id = clientRequestId,
+                    client_id = clientId,
+                    session_token = sessionToken
+                }, sessionToken);
+            if (doc is null)
+            {
+                return new RequestResult(false, false, "not_answering");
+            }
+            if (ErrorOf(doc) is { } error)
+            {
+                return new RequestResult(false, false, error);
+            }
+            return new RequestResult(true,
+                Bool(doc.RootElement, "duplicate"), null);
+        }
+        catch
+        {
+            return new RequestResult(false, false, "not_answering");
+        }
+    }
 }

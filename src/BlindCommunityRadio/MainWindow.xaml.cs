@@ -32,7 +32,14 @@ public partial class MainWindow : Window
     // messages are polled every 5 seconds while the chat place is
     // open; state changes are announced once, messages append
     // quietly without speaking each line or moving the place.
-    private readonly StubChatService _chat = new();
+    private readonly StubChatService _stub = new();
+    private readonly LiveChatService _live;
+    private bool LiveMode => _settings.ChatSource == "Live";
+    private IChatService _chat => LiveMode ? _live : _stub;
+    private string? _sessionToken;
+    private IReadOnlyList<string> _guidelineParagraphs =
+        ChatGuidelines.Paragraphs;
+    private int _guidelinesVersion = ChatGuidelines.DraftVersion;
     private readonly DispatcherTimer _chatTimer = new()
     {
         Interval = TimeSpan.FromSeconds(5)
@@ -47,6 +54,12 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        _live = new LiveChatService(() => _settings.ChatBaseAddress);
+        if (_settings.ChatClientId.Length == 0)
+        {
+            _settings.ChatClientId = Guid.NewGuid().ToString("N");
+            SettingsStore.Save(_settings);
+        }
         InitializeComponent();
         PlacesList.ItemsSource = Places;
         PlacesList.SelectedIndex = 0;
@@ -77,6 +90,17 @@ public partial class MainWindow : Window
         };
         DisplayNameBox.Text = _settings.ChatDisplayName;
         RequestNameBox.Text = _settings.ChatDisplayName;
+        ChatBaseAddressBox.Text = _settings.ChatBaseAddress;
+        ChatBaseAddressBox.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                SaveChatBaseAddress();
+                e.Handled = true;
+            }
+        };
+        ChatBaseAddressBox.LostFocus += (_, _) => SaveChatBaseAddress(quiet: true);
+        ApplyChatModeLabels();
         _chatTimer.Tick += async (_, _) => await PollChatAsync();
         RefreshSettingsList();
         _titleTimer.Tick += async (_, _) => await CheckTitleAsync();
@@ -182,7 +206,10 @@ public partial class MainWindow : Window
             case 1: FocusSelectedItem(ShowsList); break;
             case 2: ScheduleTextBox.Focus(); break;
             case 3: UpdatesTextBox.Focus(); break;
-            case 4: CycleStubButton.Focus(); break;
+            case 4:
+                (LiveMode ? (UIElement)ReadGuidelinesButton
+                          : CycleStubButton).Focus();
+                break;
             case 5: BirthdayNameBox.Focus(); break;
             case 6: FocusSelectedItem(SettingsList); break;
         }
@@ -467,18 +494,44 @@ public partial class MainWindow : Window
         var changed = _chatState is null ||
                       _chatState.Signature != state.Signature;
         _chatState = state;
-        ChatStateText.Text = $"Not live yet. Test example: {state.PlainWords}";
-        AutomationProperties.SetName(ChatStateText,
-            $"Chat state, not live yet. {state.PlainWords}");
-        RequestsStateText.Text =
-            $"Not live yet. Test example: {state.RequestsWords}";
-        AutomationProperties.SetName(RequestsStateText,
-            $"Requests state, not live yet. {state.RequestsWords}");
-        if (changed && (announce || PlacesList.SelectedIndex == 4))
+        _guidelinesVersion = Math.Max(_guidelinesVersion,
+            state.GuidelinesVersion);
+        if (LiveMode)
         {
-            Announce($"Not live yet. Example: {_chat.ScenarioName}. " +
-                     $"{state.PlainWords} {state.RequestsWords} " +
-                     $"Try this: {_chat.ScenarioTryThis}");
+            var notAnswering = state.ErrorCode == "not_answering";
+            ChatStateText.Text = notAnswering
+                ? "Live host chat is not answering yet."
+                : state.PlainWords;
+            AutomationProperties.SetName(ChatStateText,
+                $"Chat state. {ChatStateText.Text}");
+            RequestsStateText.Text = notAnswering
+                ? "Prayer always has the Connect door below."
+                : state.RequestsWords;
+            AutomationProperties.SetName(RequestsStateText,
+                $"Requests state. {RequestsStateText.Text}");
+            if (changed && (announce || PlacesList.SelectedIndex == 4))
+            {
+                Announce(notAnswering
+                    ? "Live host chat is not answering yet. " +
+                      "Prayer always has the Connect door below."
+                    : $"{state.PlainWords} {state.RequestsWords}");
+            }
+        }
+        else
+        {
+            ChatStateText.Text = $"Not live yet. Test example: {state.PlainWords}";
+            AutomationProperties.SetName(ChatStateText,
+                $"Chat state, not live yet. {state.PlainWords}");
+            RequestsStateText.Text =
+                $"Not live yet. Test example: {state.RequestsWords}";
+            AutomationProperties.SetName(RequestsStateText,
+                $"Requests state, not live yet. {state.RequestsWords}");
+            if (changed && (announce || PlacesList.SelectedIndex == 4))
+            {
+                Announce($"Not live yet. Example: {_stub.ScenarioName}. " +
+                         $"{state.PlainWords} {state.RequestsWords} " +
+                         $"Try this: {_stub.ScenarioTryThis}");
+            }
         }
         if (_joinedAs is not null)
         {
@@ -488,15 +541,30 @@ public partial class MainWindow : Window
 
     private async void CycleStubButton_Click(object sender, RoutedEventArgs e)
     {
-        _chat.CycleScenario();
+        _stub.CycleScenario();
         await PollChatAsync(announce: true);
     }
 
-    private void ReadGuidelinesButton_Click(object sender, RoutedEventArgs e) =>
+    private async void ReadGuidelinesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (LiveMode)
+        {
+            var result = await _chat.GetGuidelinesAsync();
+            if (result.ErrorCode is not null || result.Paragraphs.Count == 0)
+            {
+                Announce(ErrorWords(result.ErrorCode ?? "not_answering"));
+                return;
+            }
+            _guidelineParagraphs = result.Paragraphs;
+            _guidelinesVersion = result.Version;
+            GuidelinesList.ItemsSource = _guidelineParagraphs;
+        }
         ShowGuidelines();
+    }
 
     private void ShowGuidelines()
     {
+        GuidelinesList.ItemsSource = _guidelineParagraphs;
         GuidelinesList.Visibility = Visibility.Visible;
         AcceptGuidelinesButton.Visibility =
             _settings.AcceptedGuidelinesVersion >= CurrentGuidelinesVersion
@@ -504,13 +572,20 @@ public partial class MainWindow : Window
                 : Visibility.Visible;
         GuidelinesList.SelectedIndex = 0;
         FocusSelectedItem(GuidelinesList);
-        Announce("Draft guidelines, not published. Arrow through them " +
-                 "paragraph by paragraph.");
+        Announce(LiveMode
+            ? "Chat guidelines. Arrow through them paragraph by paragraph."
+            : "Draft guidelines, not published. Arrow through them " +
+              "paragraph by paragraph.");
     }
 
     private int CurrentGuidelinesVersion =>
-        Math.Max(ChatGuidelines.DraftVersion,
-                 _chatState?.GuidelinesVersion ?? ChatGuidelines.DraftVersion);
+        Math.Max(_guidelinesVersion,
+                 _chatState?.GuidelinesVersion ?? _guidelinesVersion);
+
+    private static string ErrorWords(string code) =>
+        code == "not_answering"
+            ? "Live host chat is not answering yet. Nothing was sent."
+            : ChatErrors.PlainWords(code);
 
     private async void AcceptGuidelinesButton_Click(object sender, RoutedEventArgs e)
     {
@@ -526,7 +601,7 @@ public partial class MainWindow : Window
         if (_joinedAs is not null)
         {
             LeaveChat();
-            Announce("Left. Test only, not live.");
+            Announce(LiveMode ? "Left." : "Left. Test only, not live.");
             return;
         }
         await TryJoinAsync();
@@ -549,27 +624,33 @@ public partial class MainWindow : Window
         }
         if (_settings.AcceptedGuidelinesVersion < CurrentGuidelinesVersion)
         {
-            Announce("Please read and accept the draft guidelines before joining.");
+            Announce(LiveMode
+                ? "Please read and accept the guidelines before joining."
+                : "Please read and accept the draft guidelines before joining.");
             ShowGuidelines();
             return;
         }
-        var result = await _chat.JoinAsync(name);
+        var result = await _chat.JoinAsync(name,
+            CurrentGuidelinesVersion, _settings.ChatClientId);
         if (!result.Joined)
         {
-            Announce(ChatErrors.PlainWords(result.ErrorCode ?? "unknown"));
+            Announce(ErrorWords(result.ErrorCode ?? "unknown"));
             return;
         }
         _joinedAs = name;
+        _sessionToken = result.SessionToken;
         UpdateJoinButton();
-        _chat.ResetMessages(name);
+        _chat.ResetForJoin(name);
         _messages.Clear();
         _lastSend = null;
         RetrySendButton.Visibility = Visibility.Collapsed;
         MessagesPanel.Visibility = Visibility.Visible;
         await RefreshMessagesAsync(manual: false);
-        Announce($"Joined as {name}. Test only, not live. " +
-                 $"{_messages.Count} example messages. " +
-                 "Nothing reaches the studio.");
+        Announce(LiveMode
+            ? $"Joined as {name}. {_messages.Count} messages."
+            : $"Joined as {name}. Test only, not live. " +
+              $"{_messages.Count} example messages. " +
+              "Nothing reaches the studio.");
         if (_messages.Count > 0)
         {
             MessagesList.SelectedIndex = _messages.Count - 1;
@@ -580,6 +661,7 @@ public partial class MainWindow : Window
     private void LeaveChat()
     {
         _joinedAs = null;
+        _sessionToken = null;
         _messages.Clear();
         _lastSend = null;
         _lastMessageError = null;
@@ -598,7 +680,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        var result = await _chat.GetMessagesAsync();
+        var result = await _chat.GetMessagesAsync(_sessionToken);
         if (result.ErrorCode is not null)
         {
             // The state announcement already spoke this once;
@@ -607,7 +689,7 @@ public partial class MainWindow : Window
                            result.ErrorCode != _chatState?.ErrorCode &&
                            result.ErrorCode != "room_closed"))
             {
-                Announce(ChatErrors.PlainWords(result.ErrorCode));
+                Announce(ErrorWords(result.ErrorCode));
             }
             _lastMessageError = result.ErrorCode;
             if (result.ErrorCode == "session_expired")
@@ -655,9 +737,10 @@ public partial class MainWindow : Window
         }
         if (manual)
         {
+            var tail = LiveMode ? "" : " Test only, not live.";
             Announce(incoming.Count == 0
-                ? $"No new messages. {_messages.Count} messages. Test only, not live."
-                : $"{incoming.Count} new. {_messages.Count} messages. Test only, not live.");
+                ? $"No new messages. {_messages.Count} messages.{tail}"
+                : $"{incoming.Count} new. {_messages.Count} messages.{tail}");
         }
     }
 
@@ -668,7 +751,7 @@ public partial class MainWindow : Window
     {
         if (_joinedAs is null)
         {
-            Announce("Join first. Test only, not live.");
+            Announce(LiveMode ? "Join first." : "Join first. Test only, not live.");
             return;
         }
         var text = MessageBox.Text.Trim();
@@ -691,7 +774,8 @@ public partial class MainWindow : Window
     {
         if (_lastSend is not { } last)
         {
-            Announce("Nothing to retry. Test only, not live.");
+            Announce(LiveMode ? "Nothing to retry."
+                              : "Nothing to retry. Test only, not live.");
             return;
         }
         await SendChatAsync(last.Text, last.ClientMessageId);
@@ -699,11 +783,11 @@ public partial class MainWindow : Window
 
     private async Task SendChatAsync(string text, string clientMessageId)
     {
-        var result = await _chat.SendAsync(_joinedAs!, text, clientMessageId);
+        var result = await _chat.SendAsync(_sessionToken, _joinedAs!, text, clientMessageId);
         if (!result.Sent)
         {
             _lastSend = (text, clientMessageId);
-            Announce(ChatErrors.PlainWords(result.ErrorCode ?? "unknown"));
+            Announce(ErrorWords(result.ErrorCode ?? "unknown"));
             if (result.ErrorCode == "session_expired")
             {
                 LeaveChat();
@@ -711,10 +795,13 @@ public partial class MainWindow : Window
             return;
         }
         _lastSend = (text, clientMessageId);
-        RetrySendButton.Visibility = Visibility.Visible;
+        RetrySendButton.Visibility =
+            LiveMode ? Visibility.Collapsed : Visibility.Visible;
         if (result.Duplicate)
         {
-            Announce("Retry received. No double message. Test only, not live.");
+            Announce(LiveMode
+                ? "Retry received. No double message."
+                : "Retry received. No double message. Test only, not live.");
             return;
         }
         if (result.Message is not null &&
@@ -723,7 +810,9 @@ public partial class MainWindow : Window
             _messages.Add(result.Message);
         }
         MessageBox.Text = "";
-        Announce("Sent in this test only. Not live; nothing reached the studio.");
+        Announce(LiveMode
+            ? "Sent."
+            : "Sent in this test only. Not live; nothing reached the studio.");
     }
 
 
@@ -738,7 +827,9 @@ public partial class MainWindow : Window
         var text = RequestTextBox.Text.Trim();
         if (text.Length == 0)
         {
-            Announce("Type your prayer or song request first. Test only, not live.");
+            Announce(LiveMode
+                ? "Type your prayer or song request first."
+                : "Type your prayer or song request first. Test only, not live.");
             RequestTextBox.Focus();
             return;
         }
@@ -759,7 +850,8 @@ public partial class MainWindow : Window
     {
         if (_lastRequest is not { } last)
         {
-            Announce("Nothing to retry. Test only, not live.");
+            Announce(LiveMode ? "Nothing to retry."
+                              : "Nothing to retry. Test only, not live.");
             return;
         }
         await SubmitRequestAsync(last.Kind, last.Text, last.Name,
@@ -771,17 +863,21 @@ public partial class MainWindow : Window
     {
         var result = await _chat.SubmitRequestAsync(
             kind, text, name.Length == 0 ? null : name,
-            mayBeAired, clientRequestId);
+            mayBeAired, clientRequestId,
+            _settings.ChatClientId, _sessionToken);
         if (!result.Sent)
         {
-            Announce(ChatErrors.PlainWords(result.ErrorCode ?? "unknown"));
+            Announce(ErrorWords(result.ErrorCode ?? "unknown"));
             return;
         }
         _lastRequest = (kind, text, name, mayBeAired, clientRequestId);
-        RetryRequestButton.Visibility = Visibility.Visible;
+        RetryRequestButton.Visibility =
+            LiveMode ? Visibility.Collapsed : Visibility.Visible;
         if (result.Duplicate)
         {
-            Announce("Retry received. No double request. Test only, not live.");
+            Announce(LiveMode
+                ? "Retry received. No double request."
+                : "Retry received. No double request. Test only, not live.");
             return;
         }
         RequestTextBox.Text = "";
@@ -791,17 +887,141 @@ public partial class MainWindow : Window
         var airWords = mayBeAired
             ? "You said the hosts may share it on air."
             : "Private: the hosts may not share it on air.";
-        Announce($"{kindWords} received in this test only. {airWords} " +
-                 "Not live; nothing reached the studio.");
+        Announce(LiveMode
+            ? $"{kindWords} received. {airWords}"
+            : $"{kindWords} received in this test only. {airWords} " +
+              "Not live; nothing reached the studio.");
     }
 
     private void UpdateJoinButton()
     {
+        var tail = LiveMode ? "" : " (test only, not live)";
         var label = _joinedAs is null
-            ? "Join chat (test only, not live)"
-            : $"Leave chat, joined as {_joinedAs} (test only, not live)";
+            ? $"Join chat{tail}"
+            : $"Leave chat, joined as {_joinedAs}{tail}";
         JoinChatButton.Content = label;
         AutomationProperties.SetName(JoinChatButton, label);
+    }
+
+    // Labels follow the chat-source switch: stub says test only
+    // everywhere; live drops the test words and never borrows
+    // the stub's examples. The test button exists only in stub.
+    private void ApplyChatModeLabels()
+    {
+        var live = LiveMode;
+        CycleStubButton.Visibility =
+            live ? Visibility.Collapsed : Visibility.Visible;
+        RetrySendButton.Visibility = Visibility.Collapsed;
+        RetryRequestButton.Visibility = Visibility.Collapsed;
+        ChatIntroText.Text = live
+            ? "Live host chat, from the station address in Settings. " +
+              "The chat is the host's to open during a live show, for " +
+              "a question to the listeners or a chill-and-chat time. " +
+              "Some shows carry no chat. Prayer and song requests " +
+              "have their own switch, separate from chat, private by " +
+              "default and aired only when the sender says they may. " +
+              "Prayer always has the Connect door below. If the " +
+              "station service is not answering, this screen says so " +
+              "plainly and nothing is sent."
+            : "Live host chat is not live yet. The studio side is " +
+              "still being built, so this screen runs on test " +
+              "examples only, plainly labeled, and nothing you do " +
+              "here reaches the studio, and messages here are test " +
+              "examples only. The chat is the host's to open during " +
+              "a live show, for a question to the listeners or a " +
+              "chill-and-chat time. Some shows carry no chat. Prayer " +
+              "and song requests have their own switch, separate " +
+              "from chat, private by default and aired only when " +
+              "the sender says they may. Prayer always has the " +
+              "Connect door below. The prayer and song request form " +
+              "on this screen is a test example only; the Connect " +
+              "prayer form further down is the real any-time prayer " +
+              "road to the studio. Settings can point this screen " +
+              "at the live station address when the service answers.";
+        ReadGuidelinesButton.Content =
+            live ? "Read the guidelines" : "Read the draft guidelines";
+        AutomationProperties.SetName(ReadGuidelinesButton,
+            (string)ReadGuidelinesButton.Content);
+        AcceptGuidelinesButton.Content =
+            live ? "Accept the guidelines" : "Accept the draft guidelines";
+        AutomationProperties.SetName(AcceptGuidelinesButton,
+            (string)AcceptGuidelinesButton.Content);
+        AutomationProperties.SetName(GuidelinesList, live
+            ? "Guidelines, paragraph by paragraph"
+            : "Draft guidelines, paragraph by paragraph");
+        MessagesHeading.Text =
+            live ? "Messages" : "Messages (test examples, not live)";
+        AutomationProperties.SetName(MessagesList, live
+            ? "Chat messages"
+            : "Chat messages, test examples, not live");
+        RefreshMessagesButton.Content = live
+            ? "Refresh messages (F5)"
+            : "Refresh messages (F5, test only, not live)";
+        AutomationProperties.SetName(RefreshMessagesButton,
+            live ? "Refresh messages, F5"
+                 : "Refresh messages, F5, test only, not live");
+        MessageLabel.Text = live
+            ? "Your message"
+            : "Your message (test only, not live; nothing reaches the studio)";
+        AutomationProperties.SetName(MessageBox, live
+            ? "Your message" : "Your message, test only, not live");
+        SendMessageButton.Content =
+            live ? "Send message" : "Send message (test only, not live)";
+        AutomationProperties.SetName(SendMessageButton, live
+            ? "Send message" : "Send message, test only, not live");
+        RequestHeading.Text = live
+            ? "Prayer and song requests"
+            : "Prayer and song requests (test only, not live)";
+        RequestIntro.Text = live
+            ? "Requests have their own switch, separate from chat, " +
+              "so they can be open while chat is closed, and " +
+              "joining chat is not required. A request is private " +
+              "by default and goes on air only if you say it may."
+            : "Test example only: nothing sent here reaches the " +
+              "studio. Requests have their own switch, separate " +
+              "from chat, so they can be open while chat is closed. " +
+              "A request is private by default and goes on air " +
+              "only if you say it may.";
+        RequestTextLabel.Text = live
+            ? "Your prayer or song request"
+            : "Your prayer or song request (test only, not live)";
+        AutomationProperties.SetName(RequestTextBox, live
+            ? "Your prayer or song request"
+            : "Your prayer or song request, test only, not live");
+        SendRequestButton.Content = live
+            ? "Send request" : "Send request (test only, not live)";
+        AutomationProperties.SetName(SendRequestButton, live
+            ? "Send prayer or song request"
+            : "Send prayer or song request, test only, not live");
+        UpdateJoinButton();
+    }
+
+    private void SaveChatBaseAddress(bool quiet = false)
+    {
+        var value = ChatBaseAddressBox.Text.Trim();
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https"))
+        {
+            if (!quiet)
+            {
+                Announce("That address does not look right. " +
+                         "It should start with https://");
+            }
+            ChatBaseAddressBox.Text = _settings.ChatBaseAddress;
+            return;
+        }
+        if (!value.EndsWith('/'))
+        {
+            value += "/";
+        }
+        _settings.ChatBaseAddress = value;
+        ChatBaseAddressBox.Text = value;
+        SettingsStore.Save(_settings);
+        _chatState = null;
+        if (!quiet)
+        {
+            Announce("Saved.");
+        }
     }
 
     // ---- Forms ----
@@ -885,7 +1105,8 @@ public partial class MainWindow : Window
         $"Hearing mode: {_settings.HearingMode}",
         $"Balance step: {_settings.BalanceStep} of 20" +
             (_settings.HearingMode == "Immersive" ? " (rests under Immersive)" : ""),
-        $"Words shown: {(_settings.WordsShown ? "On" : "Off")}"
+        $"Words shown: {(_settings.WordsShown ? "On" : "Off")}",
+        $"Chat source: {(LiveMode ? "Live station" : "Stub")}"
     };
 
     private void RefreshSettingsList()
@@ -924,6 +1145,19 @@ public partial class MainWindow : Window
             case 2:
                 _settings.WordsShown = !_settings.WordsShown;
                 Announce(_settings.WordsShown ? "On" : "Off");
+                break;
+            case 3:
+                _settings.ChatSource = LiveMode ? "Stub" : "Live";
+                LeaveChat();
+                _chatState = null;
+                _lastSend = null;
+                _lastRequest = null;
+                _guidelineParagraphs = ChatGuidelines.Paragraphs;
+                _guidelinesVersion = ChatGuidelines.DraftVersion;
+                GuidelinesList.Visibility = Visibility.Collapsed;
+                AcceptGuidelinesButton.Visibility = Visibility.Collapsed;
+                ApplyChatModeLabels();
+                Announce(LiveMode ? "Live station" : "Stub");
                 break;
         }
         SettingsStore.Save(_settings);
