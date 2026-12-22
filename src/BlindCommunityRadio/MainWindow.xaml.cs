@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     };
     private bool _inChat;
     private string _radioCategory = "Radio";
+    private int? _season;
 
     private readonly AppSettings _settings = SettingsStore.Load();
     private readonly Player _player = new();
@@ -307,7 +308,9 @@ public partial class MainWindow : Window
     {
         var show = _radioCategory == "Podcasts"
             ? "Ability Corner" : "All Abilities Gospel";
-        var list = _episodes.Where(e => e.Show == show).ToList();
+        var list = _episodes.Where(e => e.Show == show &&
+            (show != "Ability Corner" || _season is null || e.Season == _season))
+            .ToList();
         ShowsList.ItemsSource = list;
         if (list.Count > 0)
         {
@@ -338,7 +341,16 @@ public partial class MainWindow : Window
                 { "Ability Corner", "Back to Radio and Podcasts" };
             RadioNavList.SelectedIndex = 0;
             FocusSelectedItem(RadioNavList);
-            Announce("Podcasts. Ability Corner. Enter opens its episodes.");
+            Announce("Podcasts. Ability Corner. Enter opens its seasons.");
+            return;
+        }
+        if (item == "Back to Podcasts")
+        {
+            RadioNavList.ItemsSource = new[]
+                { "Ability Corner", "Back to Radio and Podcasts" };
+            RadioNavList.SelectedIndex = 0;
+            FocusSelectedItem(RadioNavList);
+            Announce("Podcasts. Ability Corner. Enter opens its seasons.");
             return;
         }
         if (item == "Back to Radio and Podcasts")
@@ -349,7 +361,38 @@ public partial class MainWindow : Window
             Announce("Radio and Podcasts.");
             return;
         }
-        _radioCategory = item == "Ability Corner" ? "Podcasts" : "Radio";
+        if (item == "Ability Corner")
+        {
+            _radioCategory = "Podcasts";
+            if (!_showsLoaded)
+            {
+                _ = LoadThenShowSeasonsAsync();
+            }
+            else
+            {
+                ShowSeasons();
+            }
+            return;
+        }
+        if (item.StartsWith("Season ") &&
+            int.TryParse(item["Season ".Length..], out var season))
+        {
+            _season = season;
+            _radioCategory = "Podcasts";
+            PopulateEpisodes();
+            var seasonCount = (ShowsList.ItemsSource as System.Collections.ICollection)?.Count ?? 0;
+            Announce($"Ability Corner, Season {season}. {seasonCount} episodes. " +
+                     "Arrow through them; Enter plays or stops. " +
+                     "The summary is in the text box below.");
+            FocusSelectedItem(ShowsList);
+            return;
+        }
+        if (item == "Back to Ability Corner seasons")
+        {
+            ShowSeasons();
+            return;
+        }
+        _radioCategory = "Radio";
         if (!_showsLoaded)
         {
             _ = LoadShowsAsync();
@@ -359,10 +402,31 @@ public partial class MainWindow : Window
             PopulateEpisodes();
         }
         var count = (ShowsList.ItemsSource as System.Collections.ICollection)?.Count ?? 0;
-        Announce(item == "Ability Corner"
-            ? $"Ability Corner. {count} episodes. Arrow through them; Enter plays or stops."
-            : $"Radio. All Abilities Gospel. {count} broadcasts. Arrow through them; Enter plays or stops.");
+        Announce($"Radio. All Abilities Gospel. {count} broadcasts. Arrow through them; Enter plays or stops.");
         FocusSelectedItem(ShowsList);
+    }
+
+    private async Task LoadThenShowSeasonsAsync()
+    {
+        await LoadShowsAsync();
+        ShowSeasons();
+    }
+
+    private void ShowSeasons()
+    {
+        var seasons = _episodes
+            .Where(e => e.Show == "Ability Corner" && e.Season is not null)
+            .Select(e => e.Season!.Value).Distinct().OrderBy(s => s).ToList();
+        var items = seasons.Select(s => $"Season {s}").ToList();
+        items.Add("Back to Podcasts");
+        RadioNavList.ItemsSource = items;
+        RadioNavList.SelectedIndex = 0;
+        FocusSelectedItem(RadioNavList);
+        Announce(seasons.Count == 0
+            ? "Ability Corner. Loading seasons from the podcast feed."
+            : $"Ability Corner. Choose a season: " +
+              string.Join(", ", seasons.Select(s => $"Season {s}")) +
+              ". Enter opens that season's episodes.");
     }
 
     private void BackToRadio()
@@ -471,7 +535,7 @@ public partial class MainWindow : Window
                 ? $"{episode.Display}\n\nNo summary for this episode yet. " +
                   "Read the words gives the full written words; " +
                   "Read captions gives the captions."
-                : $"{episode.Display}\n\n{episode.Summary}";
+                : $"{episode.Display}\n\nSummary: {episode.Summary}";
         }
     }
 
