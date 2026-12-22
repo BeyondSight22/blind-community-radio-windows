@@ -133,7 +133,7 @@ public sealed class LivePostTubeService : IPostTubeService
     static LivePostTubeService()
     {
         Http.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "BlindCommunityRadio-Windows/0.1.13");
+            "BlindCommunityRadio-Windows/0.1.14");
     }
 
     public async Task<PostTubeResult> SendAsync(PostTubeSubmission submission,
