@@ -6,7 +6,26 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.13 — slice 6 PostTube: a PostTube section with an
+Version 0.1.14 — slice 7, the two doors, the last of the
+seven: the app shows the listener which door they are on.
+Exact indicator words: "You are listening through the public
+door." While the Network door waits: "The Network door is not
+open yet. You are listening through the public door." When it
+answers: "You are listening through the Network door."
+Premiere listings read "This premiere plays on both doors."
+The indicator stands on Listen and in Settings (Listening
+door: Public, or Network, not open yet; Left/Right changes
+it), announces once when it changes, and is readable on
+request with the Which door am I on button; it never repeats
+itself. Choosing Network keeps listening on the real public
+stream and asks for no account or credentials, because the
+Network door waits on the account road. A test-only button on
+Listen cycles stub examples — waiting, then Network open,
+then back to the saved door — each labeled not live, changing
+nothing real. Premieres stand under Radio and Podcasts, then
+Shows: Red Horse Ranch, first episode premiering January 1,
+2027, plays on both doors, with continued listening on the
+Network door after the premiere. Slice 6 stands, PostTube: a PostTube section with an
 accessible composer for the station's own PostTube page — no
 Facebook, and no sign-in or account road in the app yet;
 publishing waits for the station account road. A title is
@@ -84,7 +103,8 @@ never blank, installer Start Menu and Desktop shortcuts.
 
 ## The sections
 
-- **Listen** — the station, one press deep. Plays
+- **Listen** — the station, one press deep, with the door
+  indicator and Which door am I on. Plays
   https://listen.blindcommunityradio.org/live (the server falls
   back to the rotation, then the offline loop, behind that one
   address). Now-playing is checked from
@@ -98,8 +118,9 @@ never blank, installer Start Menu and Desktop shortcuts.
   each with audio, duration, captions, full written words,
   and its feed description shown labeled Summary. Shows: the
   programs, All Abilities Gospel (its Broadcasts, and Live
-  Host Chat inside the program) and Ability Corner (its
-  seasons). Old-time radio joins here episode by episode as
+  Host Chat inside the program), Ability Corner (its
+  seasons), and Premieres (Red Horse Ranch, January 1, 2027,
+  on both doors). Old-time radio joins here episode by episode as
   the words are transcribed; none is listed yet.
 - **Announcements** — station announcements, readable list
   with full words below, new ones notified once.
