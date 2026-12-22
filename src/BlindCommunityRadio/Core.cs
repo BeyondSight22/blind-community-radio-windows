@@ -31,6 +31,8 @@ public sealed class AppSettings
     // Announcements/schedule source: "Stub" (default) or "Live".
     public string AppSource { get; set; } = "Stub";
     public bool Notifications { get; set; } = true;
+    // Feedback/Message studio source: "Stub" (default) or "Live".
+    public string FeedbackSource { get; set; } = "Stub";
     // Seen ids, so a new item notifies once and never repeats.
     public List<string> SeenItemIds { get; set; } = new();
 }
@@ -209,7 +211,7 @@ public static class Station
 
     static Station()
     {
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.10");
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd("BlindCommunityRadio-Windows/0.1.11");
     }
 
     public static async Task<string?> FetchTitleAsync()
