@@ -60,7 +60,7 @@ public static class StationFeed
     static StationFeed()
     {
         Http.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "BlindCommunityRadio-Windows/0.1.10");
+            "BlindCommunityRadio-Windows/0.1.11");
     }
 
     public static async Task<StationFeedResult> FetchAsync(string name)
