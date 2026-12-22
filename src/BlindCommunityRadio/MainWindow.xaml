@@ -110,7 +110,40 @@
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
-                                   Text="Live host chat is not here yet. It is designed, and the studio side is still being built, so the chat is closed and this screen says so plainly rather than pretending. When it lands: the chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer requests and song requests will go through that same door, right to the studio, private by default and aired only when the sender says they may. The Ava AI platform will watch over the chat against published guidelines; writing those guidelines is part of the chat build. Until then, you can send a prayer request through the station's existing prayer door below." />
+                                   Text="Live host chat is not live yet. The studio side is still being built, so this screen runs on test examples only, plainly labeled, and nothing you do here reaches the studio. The chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer and song requests have their own switch, separate from chat, private by default and aired only when the sender says they may. Prayer always has the Connect door below." />
+                        <TextBlock x:Name="ChatStateText" TextWrapping="Wrap" Margin="0,0,0,4"
+                                   Text="Not live yet. Test example: chat is closed."
+                                   AutomationProperties.Name="Chat state, not live yet" />
+                        <TextBlock x:Name="RequestsStateText" TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="Not live yet. Test example: prayer and song requests are closed."
+                                   AutomationProperties.Name="Requests state, not live yet" />
+                        <Button x:Name="CycleStubButton"
+                                Content="Test only, not live: next example state"
+                                AutomationProperties.Name="Test only, not live, next example state"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="CycleStubButton_Click" />
+                        <Button x:Name="ReadGuidelinesButton"
+                                Content="Read the draft guidelines"
+                                AutomationProperties.Name="Read the draft guidelines"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="ReadGuidelinesButton_Click" />
+                        <ListBox x:Name="GuidelinesList" Height="160" Margin="0,0,0,8"
+                                 Visibility="Collapsed"
+                                 AutomationProperties.Name="Draft guidelines, paragraph by paragraph" />
+                        <Button x:Name="AcceptGuidelinesButton"
+                                Content="Accept the draft guidelines"
+                                AutomationProperties.Name="Accept the draft guidelines"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Visibility="Collapsed"
+                                Click="AcceptGuidelinesButton_Click" />
+                        <TextBlock Text="Display name for chat (no account)" />
+                        <TextBox x:Name="DisplayNameBox" Margin="0,0,0,8"
+                                 AutomationProperties.Name="Display name for chat, no account" />
+                        <Button x:Name="JoinChatButton"
+                                Content="Join chat (test only, not live)"
+                                AutomationProperties.Name="Join chat, test only, not live"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Click="JoinChatButton_Click" />
                         <TextBlock Text="Send a prayer request" FontSize="14" Margin="0,0,0,8" />
                         <TextBlock Text="Your name (optional — you may stay anonymous)" />
                         <TextBox x:Name="PrayerNameBox" Margin="0,0,0,8"

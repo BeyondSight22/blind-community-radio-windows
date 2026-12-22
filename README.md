@@ -6,7 +6,7 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.0 — first version for Kenneth's pass.
+Version 0.1.3 — live host chat slice 1 (state and door, local stub).
 
 ## The places
 
@@ -31,14 +31,19 @@ Version 0.1.0 — first version for Kenneth's pass.
   times.
 - **Listening Updates** — the Various Abilities Listening Updates
   page as a native readable screen, fetched from the website.
-- **Live Host Chat** — designed, not built yet. The screen says
-  plainly the chat is closed and not here yet: the host opens it
-  during a live show for a question or a chill-and-chat time,
-  some shows carry no chat, prayer and song requests will go
-  through that door to the studio private by default and aired
-  only by permission, and Ava will watch over it against
-  published guidelines (writing those is part of the chat build).
-  No fake chat. Until it lands, the screen carries the station's
+- **Live Host Chat** — slice 1, state and door, against a local
+  stub. The station chat service is not live yet, so the screen
+  runs on plainly labeled test examples and nothing reaches the
+  studio: chat state (closed, question with the host's prompt, or
+  chill) polled every 5 seconds in the filed v1 shape, requests
+  open or closed shown separately from chat, draft guidelines
+  version 1 (not published; final wording is Nasko's call) as a
+  paragraph list with an accept step before first join, the
+  accepted version remembered and re-presented only if it rises,
+  and joining with a display name only, no account. A clearly
+  labeled test button cycles example states and error codes for
+  Kenneth's NVDA check. No fake room and no messages yet; that
+  slice comes later. The screen still carries the station's
   existing prayer request form, posting to the same endpoint the
   Connect page uses.
 - **Birthdays** — native form posting to the same endpoint the
@@ -73,9 +78,10 @@ Version 0.1.0 — first version for Kenneth's pass.
 
 ## Honest limits
 
-- Live host chat is not built; the screen says so. Song requests
-  wait for that door. Prayer requests use the existing Connect
-  form endpoint meanwhile.
+- Live host chat is not live; slice 1 runs on a local stub and
+  says so everywhere. Song requests wait for the request door.
+  Prayer requests use the existing Connect form endpoint
+  meanwhile.
 - Live words/captions for the stream are not here yet; the app
   says so plainly. Recorded shows carry captions and words.
 - A Windows computer has no vibration motor, so the felt channel
@@ -85,8 +91,9 @@ Version 0.1.0 — first version for Kenneth's pass.
   yet.
 - The app and installer are unsigned, so Windows SmartScreen may
   warn on first run.
-- Built and packaged on Linux; it has not run on Windows yet.
-  Kenneth's NVDA pass is the witness of record.
+- Built and packaged on Linux. Kenneth's NVDA pass is the
+  witness of record. Packaging is multi-file, not single-file:
+  the single huge file stayed silent on Kenneth's laptop.
 - No update checker yet, and no public download. Delivery is
   Kenneth and Nasko's call.
 
@@ -96,7 +103,7 @@ Requires the .NET 8 SDK.
 
 ```
 dotnet build src/BlindCommunityRadio/BlindCommunityRadio.csproj -c Release
-dotnet publish src/BlindCommunityRadio/BlindCommunityRadio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+dotnet publish src/BlindCommunityRadio/BlindCommunityRadio.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false
 ```
 
 On Linux add `-p:EnableWindowsTargeting=true`.

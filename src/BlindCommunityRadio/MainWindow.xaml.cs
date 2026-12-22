@@ -27,6 +27,17 @@ public partial class MainWindow : Window
     private bool _scheduleLoaded;
     private bool _updatesLoaded;
 
+    // Live Host Chat slice 1: local stub, not live. State is
+    // polled every 5 seconds while the chat place is open, and
+    // state changes are announced once.
+    private readonly StubChatService _chat = new();
+    private readonly DispatcherTimer _chatTimer = new()
+    {
+        Interval = TimeSpan.FromSeconds(5)
+    };
+    private ChatState? _chatState;
+    private string? _joinedAs;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -45,6 +56,10 @@ public partial class MainWindow : Window
         };
         ShowsList.SelectionChanged += (_, _) => ShowEpisodeSummary();
         SettingsList.PreviewKeyDown += SettingsList_PreviewKeyDown;
+        GuidelinesList.ItemsSource = ChatGuidelines.Paragraphs;
+        GuidelinesList.PreviewKeyDown += List_PreviewKeyDown;
+        DisplayNameBox.Text = _settings.ChatDisplayName;
+        _chatTimer.Tick += async (_, _) => await PollChatAsync();
         RefreshSettingsList();
         _titleTimer.Tick += async (_, _) => await CheckTitleAsync();
         Loaded += async (_, _) =>
@@ -64,6 +79,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             _titleTimer.Stop();
+            _chatTimer.Stop();
             _player.Dispose();
         };
         PreviewKeyDown += Window_PreviewKeyDown;
@@ -89,6 +105,10 @@ public partial class MainWindow : Window
         {
             panels[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
         }
+        if (index != 4)
+        {
+            _chatTimer.Stop();
+        }
         switch (index)
         {
             case 1 when !_showsLoaded:
@@ -101,8 +121,7 @@ public partial class MainWindow : Window
                 _ = LoadUpdatesAsync();
                 break;
             case 4:
-                Announce("Live Host Chat. The chat is closed — it is not here yet. " +
-                         "Tab to read how it will work, and to send a prayer request.");
+                _ = EnterChatAsync();
                 break;
         }
     }
@@ -139,7 +158,7 @@ public partial class MainWindow : Window
             case 1: FocusSelectedItem(ShowsList); break;
             case 2: ScheduleTextBox.Focus(); break;
             case 3: UpdatesTextBox.Focus(); break;
-            case 4: PrayerNameBox.Focus(); break;
+            case 4: CycleStubButton.Focus(); break;
             case 5: BirthdayNameBox.Focus(); break;
             case 6: FocusSelectedItem(SettingsList); break;
         }
@@ -407,6 +426,121 @@ public partial class MainWindow : Window
             _updatesLoaded = false;
             UpdatesTextBox.Text = $"Listening Updates could not be loaded. {ex.Message}";
         }
+    }
+
+
+    // ---- Live Host Chat (slice 1: state and door, local stub) ----
+
+    private async Task EnterChatAsync()
+    {
+        _chatTimer.Start();
+        await PollChatAsync(announce: true);
+    }
+
+    private async Task PollChatAsync(bool announce = false)
+    {
+        var state = await _chat.GetStateAsync();
+        var changed = _chatState is null ||
+                      _chatState.Signature != state.Signature;
+        _chatState = state;
+        ChatStateText.Text = $"Not live yet. Test example: {state.PlainWords}";
+        AutomationProperties.SetName(ChatStateText,
+            $"Chat state, not live yet. {state.PlainWords}");
+        RequestsStateText.Text =
+            $"Not live yet. Test example: {state.RequestsWords}";
+        AutomationProperties.SetName(RequestsStateText,
+            $"Requests state, not live yet. {state.RequestsWords}");
+        if (changed && (announce || PlacesList.SelectedIndex == 4))
+        {
+            Announce($"Not live yet. {state.PlainWords} {state.RequestsWords}");
+        }
+    }
+
+    private async void CycleStubButton_Click(object sender, RoutedEventArgs e)
+    {
+        _chat.CycleScenario();
+        _joinedAs = null;
+        UpdateJoinButton();
+        await PollChatAsync(announce: true);
+    }
+
+    private void ReadGuidelinesButton_Click(object sender, RoutedEventArgs e) =>
+        ShowGuidelines();
+
+    private void ShowGuidelines()
+    {
+        GuidelinesList.Visibility = Visibility.Visible;
+        AcceptGuidelinesButton.Visibility =
+            _settings.AcceptedGuidelinesVersion >= CurrentGuidelinesVersion
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+        GuidelinesList.SelectedIndex = 0;
+        FocusSelectedItem(GuidelinesList);
+        Announce("Draft guidelines, not published. Arrow through them " +
+                 "paragraph by paragraph.");
+    }
+
+    private int CurrentGuidelinesVersion =>
+        Math.Max(ChatGuidelines.DraftVersion,
+                 _chatState?.GuidelinesVersion ?? ChatGuidelines.DraftVersion);
+
+    private async void AcceptGuidelinesButton_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.AcceptedGuidelinesVersion = CurrentGuidelinesVersion;
+        SettingsStore.Save(_settings);
+        AcceptGuidelinesButton.Visibility = Visibility.Collapsed;
+        Announce("Accepted.");
+        await TryJoinAsync();
+    }
+
+    private async void JoinChatButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_joinedAs is not null)
+        {
+            _joinedAs = null;
+            UpdateJoinButton();
+            Announce("Left. Test only, not live.");
+            return;
+        }
+        await TryJoinAsync();
+    }
+
+    private async Task TryJoinAsync()
+    {
+        var name = DisplayNameBox.Text.Trim();
+        if (name.Length == 0)
+        {
+            Announce("A display name is needed to join. No account, just a name.");
+            DisplayNameBox.Focus();
+            return;
+        }
+        _settings.ChatDisplayName = name;
+        SettingsStore.Save(_settings);
+        if (_settings.AcceptedGuidelinesVersion < CurrentGuidelinesVersion)
+        {
+            Announce("Please read and accept the draft guidelines before joining.");
+            ShowGuidelines();
+            return;
+        }
+        var result = await _chat.JoinAsync(name);
+        if (!result.Joined)
+        {
+            Announce(ChatErrors.PlainWords(result.ErrorCode ?? "unknown"));
+            return;
+        }
+        _joinedAs = name;
+        UpdateJoinButton();
+        Announce($"Joined as {name}. Test only, not live. " +
+                 "Messages are not here yet; nothing reaches the studio.");
+    }
+
+    private void UpdateJoinButton()
+    {
+        var label = _joinedAs is null
+            ? "Join chat (test only, not live)"
+            : $"Leave chat, joined as {_joinedAs} (test only, not live)";
+        JoinChatButton.Content = label;
+        AutomationProperties.SetName(JoinChatButton, label);
     }
 
     // ---- Forms ----

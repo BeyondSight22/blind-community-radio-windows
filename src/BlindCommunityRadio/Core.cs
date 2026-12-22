@@ -13,6 +13,11 @@ public sealed class AppSettings
     // 0 to 20, centre 10. Below centre leans left, above leans right.
     public int BalanceStep { get; set; } = 10;
     public bool WordsShown { get; set; } = true;
+    // Live Host Chat: display name only, no account. The accepted
+    // guidelines version is remembered, and the guidelines are
+    // presented again only if the version rises.
+    public string ChatDisplayName { get; set; } = "";
+    public int AcceptedGuidelinesVersion { get; set; }
 }
 
 public static class SettingsStore
