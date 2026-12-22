@@ -71,15 +71,53 @@
                          AutomationProperties.Name="Episode summary and words" />
             </Grid>
 
+            <!-- Announcements -->
+            <Grid x:Name="AnnouncementsPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Announcements" FontSize="16" Margin="0,0,0,8"
+                           AutomationProperties.Name="Announcements" />
+                <TextBlock Grid.Row="1" x:Name="AnnouncementsIntro" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Test examples only, not live. Arrow through the announcements; the full words are below. A new announcement notifies once and never repeats. Updating is quiet." />
+                <Button Grid.Row="2" x:Name="CycleFeedButton"
+                        Content="Test only, not live: next example"
+                        AutomationProperties.Name="Test only, not live, next announcements and schedule example"
+                        HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                        Click="CycleFeedButton_Click" />
+                <ListBox Grid.Row="3" x:Name="AnnouncementsList" Margin="0,0,0,8"
+                         AutomationProperties.Name="Announcements list" />
+                <TextBox Grid.Row="4" x:Name="AnnouncementTextBox" IsReadOnly="True"
+                         TextWrapping="Wrap" AcceptsReturn="True"
+                         VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.Name="Announcement words" />
+            </Grid>
+
             <!-- Schedule -->
             <Grid x:Name="SchedulePanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <TextBlock Grid.Row="0" Text="Schedule" FontSize="16" Margin="0,0,0,8"
                            AutomationProperties.Name="Schedule" />
-                <TextBox Grid.Row="1" x:Name="ScheduleTextBox" IsReadOnly="True"
+                <TextBlock Grid.Row="1" x:Name="ScheduleIntro" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Upcoming shows first, in your local time, then the standing schedule exactly as the website states it. Test examples only, not live, until the station service answers." />
+                <Button Grid.Row="2" x:Name="CycleFeedButton2"
+                        Content="Test only, not live: next example"
+                        AutomationProperties.Name="Test only, not live, next announcements and schedule example"
+                        HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                        Click="CycleFeedButton_Click" />
+                <ListBox Grid.Row="3" x:Name="UpcomingList" Margin="0,0,0,8"
+                         AutomationProperties.Name="Upcoming shows" />
+                <TextBox Grid.Row="4" x:Name="ScheduleTextBox" IsReadOnly="True"
                          TextWrapping="Wrap" AcceptsReturn="True"
                          VerticalScrollBarVisibility="Auto"
                          AutomationProperties.Name="Schedule, as the website states it" />
