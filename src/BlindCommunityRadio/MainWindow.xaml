@@ -422,6 +422,72 @@
                 </ScrollViewer>
             </Grid>
 
+            <!-- PostTube -->
+            <Grid x:Name="PostTubePanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="PostTube" FontSize="16" Margin="0,0,0,8"
+                           AutomationProperties.Name="PostTube" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="PostTubeIntro" TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="Post to the station's own PostTube page. No Facebook. There is no sign-in here; publishing waits for the station account road. Test examples only, not live; nothing here is published yet. A title is required, and every photo needs its own description before the post can go out. Also posting to YouTube is a choice for each post and starts off every time; it is never automatic." />
+                        <Button x:Name="PostTubeCycleButton"
+                                Content="Test only, not live: next example"
+                                AutomationProperties.Name="Test only, not live, next PostTube example"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Click="CyclePostTubeButton_Click" />
+                        <TextBlock x:Name="PostTubeTitleLabel" Text="Post title (required, test only, not live)" TextWrapping="Wrap" />
+                        <TextBox x:Name="PostTubeTitleBox" Margin="0,0,0,8"
+                                 AutomationProperties.Name="Post title, required, test only, not live" />
+                        <TextBlock x:Name="PostTubeDescriptionLabel" Text="Post description" TextWrapping="Wrap" />
+                        <TextBox x:Name="PostTubeDescriptionBox" Height="80" Margin="0,0,0,8"
+                                 AcceptsReturn="True" TextWrapping="Wrap"
+                                 AutomationProperties.Name="Post description" />
+                        <CheckBox x:Name="PostTubeYouTubeBox" Margin="0,0,0,12"
+                                  Content="Also post this one to YouTube. Leave unticked for PostTube only; this starts off for every post and is never automatic."
+                                  AutomationProperties.Name="Also post this one to YouTube. Leave unticked for PostTube only. Starts off for every post, never automatic" />
+                        <Button x:Name="PostTubeAddMediaButton"
+                                Content="Add photos, audio, or video"
+                                AutomationProperties.Name="Add photos, audio, or video. Several files can be chosen at once"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="AddPostTubeMediaButton_Click" />
+                        <TextBlock x:Name="PostTubeMediaStatus" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="No media added yet."
+                                   AutomationProperties.Name="Media added to this post" />
+                        <ListBox x:Name="PostTubeMediaList" Height="140" Margin="0,0,0,8"
+                                 AutomationProperties.Name="Media in this post. Arrow through them; each photo names whether its description is written" />
+                        <TextBlock x:Name="PostTubeMediaDescriptionLabel" Text="Description for the selected media (required for every photo)" TextWrapping="Wrap" />
+                        <TextBox x:Name="PostTubeMediaDescriptionBox" Height="60" Margin="0,0,0,8"
+                                 AcceptsReturn="True" TextWrapping="Wrap"
+                                 AutomationProperties.Name="Description for the selected media, required for every photo" />
+                        <Button x:Name="PostTubeSaveDescriptionButton"
+                                Content="Save description for selected media"
+                                AutomationProperties.Name="Save description for selected media"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="SavePostTubeDescriptionButton_Click" />
+                        <Button x:Name="PostTubeRemoveMediaButton"
+                                Content="Remove selected media"
+                                AutomationProperties.Name="Remove selected media from this post"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Click="RemovePostTubeMediaButton_Click" />
+                        <Button x:Name="PostTubeSendButton"
+                                Content="Post (test only, not live)"
+                                AutomationProperties.Name="Post to PostTube, test only, not live"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="SendPostTubeButton_Click" />
+                        <Button x:Name="PostTubeRetryButton"
+                                Content="Test only, not live: retry last post"
+                                AutomationProperties.Name="Test only, not live, retry last PostTube post"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Visibility="Collapsed"
+                                Click="RetryPostTubeButton_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
             <!-- Birthdays -->
             <Grid x:Name="BirthdaysPanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>
