@@ -143,12 +143,12 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Grid.Row="0" Text="Live Host Chat, under Radio and Podcasts" FontSize="16" Margin="0,0,0,8"
-                           AutomationProperties.Name="Live Host Chat, under Radio and Podcasts" />
+                <TextBlock Grid.Row="0" Text="Live Host Chat, inside All Abilities Gospel" FontSize="16" Margin="0,0,0,8"
+                           AutomationProperties.Name="Live Host Chat, inside All Abilities Gospel, under Shows" />
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <Button x:Name="BackToRadioButton" Content="Back to Radio and Podcasts"
-                                AutomationProperties.Name="Back to Radio and Podcasts"
+                        <Button x:Name="BackToRadioButton" Content="Back to All Abilities Gospel program"
+                                AutomationProperties.Name="Back to All Abilities Gospel program"
                                 HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
                                 Click="BackToRadioButton_Click" />
                         <TextBlock x:Name="ChatIntroText" TextWrapping="Wrap" Margin="0,0,0,12"
