@@ -13,7 +13,7 @@ public partial class MainWindow : Window
     private static readonly string[] Sections =
     {
         "Listen", "Radio and Podcasts", "Announcements", "Schedule", "Listening Updates",
-        "Prayer Requests", "Birthdays", "Settings"
+        "Prayer Requests", "Feedback", "Message studio", "Birthdays", "Settings"
     };
     private bool _inChat;
     private string _radioCategory = "Radio";
@@ -41,6 +41,43 @@ public partial class MainWindow : Window
     { Interval = TimeSpan.FromHours(1) };
     private bool _feedErrorSaid;
     private string _standingSchedule = "";
+
+    // Slice 4 feedback and Message studio: stub default, live
+    // plainly not answering until the station service does.
+    private readonly StubStudioService _studioStub = new();
+    private readonly LiveStudioService _studioLive = new();
+    private bool StudioLiveMode => _settings.FeedbackSource == "Live";
+    private IStudioService _studio => StudioLiveMode ? _studioLive : _studioStub;
+    private readonly VoiceRecorder _recorder = new();
+    private readonly DispatcherTimer _recordTimer = new()
+    { Interval = TimeSpan.FromSeconds(1) };
+    private StudioForm? _recordingForm;
+
+    // One form's controls and draft: words, voice note, and the
+    // last submission snapshot a retry resends unchanged.
+    private sealed class StudioForm
+    {
+        public required StudioKind Kind;
+        public required string Title;
+        public required TextBlock Intro;
+        public required Button CycleButton;
+        public required TextBox NameBox;
+        public required TextBox ContactBox;
+        public required TextBlock TextLabel;
+        public required TextBox TextBox;
+        public required TextBlock RecordingStatus;
+        public required Button RecordButton;
+        public required Button SendButton;
+        public required Button RetryButton;
+        public byte[]? Wav;
+        public double Seconds;
+        public StudioSubmission? Last;
+    }
+
+    private StudioForm _feedback = null!;
+    private StudioForm _messageStudio = null!;
+    private StudioForm CurrentStudioForm =>
+        SectionsList.SelectedIndex == 7 ? _messageStudio : _feedback;
 
     // Live Host Chat slices 1-3: local stub, not live. State and
     // messages are polled every 5 seconds while the chat section is
@@ -118,6 +155,33 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
         };
+        _feedback = new StudioForm
+        {
+            Kind = StudioKind.Feedback, Title = "Feedback",
+            Intro = FeedbackIntro, CycleButton = FeedbackCycleButton,
+            NameBox = FeedbackNameBox, ContactBox = FeedbackContactBox,
+            TextLabel = FeedbackTextLabel, TextBox = FeedbackTextBox,
+            RecordingStatus = FeedbackRecordingStatus,
+            RecordButton = FeedbackRecordButton,
+            SendButton = FeedbackSendButton, RetryButton = FeedbackRetryButton
+        };
+        _messageStudio = new StudioForm
+        {
+            Kind = StudioKind.MessageStudio, Title = "Message studio",
+            Intro = MessageStudioIntro, CycleButton = MessageStudioCycleButton,
+            NameBox = MessageStudioNameBox, ContactBox = MessageStudioContactBox,
+            TextLabel = MessageStudioTextLabel, TextBox = MessageStudioTextBox,
+            RecordingStatus = MessageStudioRecordingStatus,
+            RecordButton = MessageStudioRecordButton,
+            SendButton = MessageStudioSendButton, RetryButton = MessageStudioRetryButton
+        };
+        _recordTimer.Tick += (_, _) =>
+        {
+            if (_recorder.IsRecording && _recorder.SecondsLeft <= 0)
+            {
+                StopRecording(maxReached: true);
+            }
+        };
         DisplayNameBox.Text = _settings.ChatDisplayName;
         RequestNameBox.Text = _settings.ChatDisplayName;
         ChatBaseAddressBox.Text = _settings.ChatBaseAddress;
@@ -131,6 +195,7 @@ public partial class MainWindow : Window
         };
         ChatBaseAddressBox.LostFocus += (_, _) => SaveChatBaseAddress(quiet: true);
         ApplyChatModeLabels();
+        ApplyStudioModeLabels();
         _chatTimer.Tick += async (_, _) => await PollChatAsync();
         _announcementsTimer.Tick += async (_, _) => await LoadAnnouncementsAsync();
         _scheduleTimer.Tick += async (_, _) => await LoadUpcomingAsync();
@@ -162,6 +227,8 @@ public partial class MainWindow : Window
             _chatTimer.Stop();
             _announcementsTimer.Stop();
             _scheduleTimer.Stop();
+            _recordTimer.Stop();
+            _recorder.Dispose();
             _player.Dispose();
         };
         PreviewKeyDown += Window_PreviewKeyDown;
@@ -181,7 +248,7 @@ public partial class MainWindow : Window
         var panels = new UIElement[]
         {
             ListenPanel, RadioPanel, AnnouncementsPanel, SchedulePanel, UpdatesPanel,
-            PrayerPanel, BirthdaysPanel, SettingsPanel
+            PrayerPanel, FeedbackPanel, MessageStudioPanel, BirthdaysPanel, SettingsPanel
         };
         for (var i = 0; i < panels.Length; i++)
         {
@@ -212,6 +279,10 @@ public partial class MainWindow : Window
             case 4 when !_updatesLoaded:
                 _ = LoadUpdatesAsync();
                 break;
+            case 6:
+            case 7:
+                AnnounceStudioExample();
+                break;
             case 1 when _inChat:
                 _ = EnterChatAsync();
                 break;
@@ -232,6 +303,15 @@ public partial class MainWindow : Window
                 FocusSelectedItem(SectionsList);
                 Announce($"Sections. {Sections[SectionsList.SelectedIndex]} selected.");
             }
+            e.Handled = true;
+        }
+        else if (e.Key is Key.F2 or Key.F3 or Key.F4 &&
+                 SectionsList.SelectedIndex is 6 or 7 &&
+                 !SectionsList.IsKeyboardFocusWithin)
+        {
+            if (e.Key == Key.F2) ToggleRecording(CurrentStudioForm);
+            else if (e.Key == Key.F3) PlayRecording(CurrentStudioForm);
+            else SayTimeLeft(CurrentStudioForm);
             e.Handled = true;
         }
         else if (e.Key == Key.F5 && SectionsList.SelectedIndex == 1 && _inChat &&
@@ -281,8 +361,10 @@ public partial class MainWindow : Window
                 break;
             case 4: UpdatesTextBox.Focus(); break;
             case 5: RequestTextBox.Focus(); break;
-            case 6: BirthdayNameBox.Focus(); break;
-            case 7: FocusSelectedItem(SettingsList); break;
+            case 6: FeedbackTextBox.Focus(); break;
+            case 7: MessageStudioTextBox.Focus(); break;
+            case 8: BirthdayNameBox.Focus(); break;
+            case 9: FocusSelectedItem(SettingsList); break;
         }
     }
 
@@ -1444,6 +1526,319 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---- Feedback and Message studio (slice 4) ----
+    // Voice, typing, and AAC words carry the same weight; text,
+    // a recording, or both together are complete. Message studio
+    // is always open. Stub examples are plainly labeled and
+    // nothing real is sent; live says plainly when the station
+    // service does not answer and never falls back to examples.
+
+    private StudioForm FormOf(object sender) =>
+        sender is FrameworkElement el &&
+        el.Name.StartsWith("MessageStudio", StringComparison.Ordinal)
+            ? _messageStudio : _feedback;
+
+    private void AnnounceStudioExample()
+    {
+        var form = CurrentStudioForm;
+        if (StudioLiveMode)
+        {
+            Announce(form.Kind == StudioKind.Feedback
+                ? "Feedback. Type it, record your voice with F2, or use " +
+                  "your AAC device's words; each carries the same weight."
+                : "Message studio, always open for comments and shoutouts. " +
+                  "Type it, record your voice with F2, or use your AAC " +
+                  "device's words; each carries the same weight.");
+        }
+        else
+        {
+            Announce($"{form.Title}. Not live yet. Example: " +
+                     $"{_studioStub.ScenarioName}. {_studioStub.TryWords}");
+        }
+    }
+
+    private void CycleStudioButton_Click(object sender, RoutedEventArgs e)
+    {
+        _studioStub.Next();
+        Announce($"Not live yet. Example: {_studioStub.ScenarioName}. " +
+                 _studioStub.TryWords);
+    }
+
+    private void ApplyStudioModeLabels()
+    {
+        foreach (var form in new[] { _feedback, _messageStudio })
+        {
+            var live = StudioLiveMode;
+            form.CycleButton.Visibility =
+                live ? Visibility.Collapsed : Visibility.Visible;
+            form.RetryButton.Visibility = Visibility.Collapsed;
+            var opening = form.Kind == StudioKind.Feedback
+                ? "Tell the station what you would like."
+                : "Message studio is always open: comments and shoutouts " +
+                  "for the studio, any time.";
+            form.Intro.Text = opening +
+                " Type it, record your voice, or use your AAC device's " +
+                "words; each carries the same weight, and words, voice, " +
+                "or both together are complete." +
+                (live
+                    ? " When the station service answers, this lands in " +
+                      "the station Gmail; until then it says plainly " +
+                      "that it is not answering, and nothing is sent."
+                    : " Test examples only, not live; nothing here " +
+                      "reaches the studio yet.") +
+                " F2 records or stops, F3 plays the recording, F4 says " +
+                "how much recording time is left.";
+            var label = form.Kind == StudioKind.Feedback
+                ? "Your feedback in words" : "Your comment or shoutout in words";
+            form.TextLabel.Text = live ? label : label + " (test only, not live)";
+            AutomationProperties.SetName(form.TextBox, form.TextLabel.Text);
+            form.SendButton.Content = live ? "Send" : "Send (test only, not live)";
+            AutomationProperties.SetName(form.SendButton, live
+                ? $"Send {form.Title}" : $"Send {form.Title}, test only, not live");
+        }
+    }
+
+    private void RecordButton_Click(object sender, RoutedEventArgs e) =>
+        ToggleRecording(FormOf(sender));
+
+    private void ToggleRecording(StudioForm form)
+    {
+        if (_recorder.IsRecording)
+        {
+            if (_recordingForm == form)
+            {
+                StopRecording();
+            }
+            else
+            {
+                Announce("A recording is already running in the other " +
+                         "section. Stop it there first with F2.");
+            }
+            return;
+        }
+        try
+        {
+            _player.Stop();
+            _recorder.Start();
+            _recordingForm = form;
+            _recordTimer.Start();
+            form.RecordButton.Content = "Stop recording (F2)";
+            AutomationProperties.SetName(form.RecordButton, "Stop recording, F2");
+            form.RecordingStatus.Text =
+                "Recording. Up to 5 minutes. F2 stops, F4 says time left.";
+            AutomationProperties.SetName(form.RecordingStatus,
+                "Voice recording status. Recording.");
+            Announce("Recording. Speak now. F2 stops. " +
+                     "F4 says how much time is left.");
+        }
+        catch (Exception ex)
+        {
+            Announce($"Recording could not start. {ex.Message} " +
+                     "Typing or AAC words carry the same weight.");
+        }
+    }
+
+    private void StopRecording(bool maxReached = false)
+    {
+        if (_recordingForm is not { } form)
+        {
+            return;
+        }
+        var (wav, seconds) = _recorder.Stop();
+        _recordTimer.Stop();
+        _recordingForm = null;
+        form.RecordButton.Content = "Record your voice (F2)";
+        AutomationProperties.SetName(form.RecordButton, "Record your voice, F2");
+        if (wav.Length == 0 || seconds < 0.5)
+        {
+            form.Wav = null;
+            form.Seconds = 0;
+            form.RecordingStatus.Text =
+                "No voice recording yet. Recording can be up to 5 minutes.";
+            Announce("That recording was too short and was not kept. " +
+                     "F2 records again.");
+            return;
+        }
+        form.Wav = wav;
+        form.Seconds = seconds;
+        var length = LengthWords(seconds);
+        form.RecordingStatus.Text =
+            $"Voice recording ready, {length}. F3 plays it. " +
+            "Delete removes it; F2 records over it.";
+        AutomationProperties.SetName(form.RecordingStatus,
+            $"Voice recording status. Recording ready, {length}.");
+        Announce((maxReached ? "Five minutes reached, recording stopped. " : "") +
+                 $"Recording kept, {length}. F3 plays it. " +
+                 "Send when ready; words can go with it or not.");
+    }
+
+    private static string LengthWords(double seconds)
+    {
+        var total = (int)Math.Round(seconds);
+        return total < 60
+            ? $"{total} second{(total == 1 ? "" : "s")}"
+            : $"{total / 60} minute{(total / 60 == 1 ? "" : "s")} " +
+              $"{total % 60} second{(total % 60 == 1 ? "" : "s")}";
+    }
+
+    private void PlayRecordingButton_Click(object sender, RoutedEventArgs e) =>
+        PlayRecording(FormOf(sender));
+
+    private void PlayRecording(StudioForm form)
+    {
+        if (_recorder.IsRecording)
+        {
+            Announce("Still recording. F2 stops first.");
+            return;
+        }
+        if (form.Wav is not { Length: > 0 } wav)
+        {
+            Announce("No recording yet. F2 records your voice.");
+            return;
+        }
+        try
+        {
+            _player.Stop();
+            _recorder.Play(wav);
+            Announce($"Playing your recording, {LengthWords(form.Seconds)}.");
+        }
+        catch (Exception ex)
+        {
+            Announce($"The recording could not be played. {ex.Message}");
+        }
+    }
+
+    private void DeleteRecordingButton_Click(object sender, RoutedEventArgs e)
+    {
+        var form = FormOf(sender);
+        if (_recorder.IsRecording && _recordingForm == form)
+        {
+            Announce("Still recording. F2 stops first.");
+            return;
+        }
+        if (form.Wav is null)
+        {
+            Announce("No recording to delete.");
+            return;
+        }
+        _recorder.StopPlayback();
+        form.Wav = null;
+        form.Seconds = 0;
+        form.RecordingStatus.Text =
+            "No voice recording yet. Recording can be up to 5 minutes.";
+        AutomationProperties.SetName(form.RecordingStatus,
+            "Voice recording status. No recording.");
+        Announce("Recording deleted. F2 records a new one.");
+    }
+
+    private void TimeLeftButton_Click(object sender, RoutedEventArgs e) =>
+        SayTimeLeft(FormOf(sender));
+
+    private void SayTimeLeft(StudioForm form)
+    {
+        if (_recorder.IsRecording && _recordingForm == form)
+        {
+            Announce($"{LengthWords(_recorder.SecondsLeft)} of recording " +
+                     "time left.");
+        }
+        else if (form.Wav is not null)
+        {
+            Announce($"Your recording is {LengthWords(form.Seconds)}. " +
+                     "A new recording can be up to 5 minutes.");
+        }
+        else
+        {
+            Announce("Not recording. A recording can be up to 5 minutes. " +
+                     "F2 starts.");
+        }
+    }
+
+    private async void SendStudioButton_Click(object sender, RoutedEventArgs e)
+    {
+        var form = FormOf(sender);
+        if (_recorder.IsRecording)
+        {
+            Announce("Still recording. F2 stops first, then send.");
+            return;
+        }
+        var text = form.TextBox.Text.Trim();
+        if (text.Length == 0 && form.Wav is null)
+        {
+            Announce("Type words, record your voice with F2, or both. " +
+                     "Each carries the same weight.");
+            form.TextBox.Focus();
+            return;
+        }
+        var name = form.NameBox.Text.Trim();
+        var contact = form.ContactBox.Text.Trim();
+        // One client_message_id per draft: resending the same
+        // draft reuses it, so a retry never doubles.
+        var id = form.Last is { } last && last.Text == text &&
+                 last.Name == name && last.Contact == contact &&
+                 ReferenceEquals(last.AudioWav, form.Wav)
+            ? last.ClientMessageId
+            : Guid.NewGuid().ToString("N");
+        var submission = new StudioSubmission(form.Kind, name, contact,
+            text, form.Wav, form.Seconds, id);
+        await SubmitStudioAsync(form, submission);
+    }
+
+    private async void RetryStudioButton_Click(object sender, RoutedEventArgs e)
+    {
+        var form = FormOf(sender);
+        if (form.Last is not { } last)
+        {
+            Announce(StudioLiveMode ? "Nothing to retry."
+                                    : "Nothing to retry. Test only, not live.");
+            return;
+        }
+        await SubmitStudioAsync(form, last);
+    }
+
+    private async Task SubmitStudioAsync(StudioForm form,
+        StudioSubmission submission)
+    {
+        Announce(StudioLiveMode ? "Sending." : "Sending in this test only.");
+        var result = await _studio.SendAsync(submission, _settings.ChatClientId);
+        form.Last = submission;
+        if (!result.Sent)
+        {
+            form.RetryButton.Visibility = Visibility.Visible;
+            form.RetryButton.Content = StudioLiveMode
+                ? "Retry last send" : "Test only, not live: retry last send";
+            AutomationProperties.SetName(form.RetryButton, StudioLiveMode
+                ? $"Retry last {form.Title} send"
+                : $"Test only, not live, retry last {form.Title} send");
+            Announce(result.ErrorCode == "not_answering"
+                ? $"{form.Title} is not answering yet. Nothing was sent. " +
+                  "Your words and recording are kept; retry when ready."
+                : $"{form.Title} could not be sent just now. Nothing was " +
+                  "sent. Your words and recording are kept; retry when ready.");
+            return;
+        }
+        form.RetryButton.Visibility =
+            StudioLiveMode ? Visibility.Collapsed : Visibility.Visible;
+        if (result.Duplicate)
+        {
+            Announce(StudioLiveMode
+                ? "Retry received. No double message."
+                : "Retry received. No double message. Test only, not live.");
+            return;
+        }
+        var what = submission.AudioWav is not null && submission.Text.Length > 0
+            ? "Your words and voice"
+            : submission.AudioWav is not null ? "Your voice" : "Your words";
+        form.TextBox.Text = "";
+        form.Wav = null;
+        form.Seconds = 0;
+        form.RecordingStatus.Text =
+            "No voice recording yet. Recording can be up to 5 minutes.";
+        Announce(StudioLiveMode
+            ? $"{what} sent to the studio. Thank you."
+            : $"{what} received in this test only. Not live; " +
+              "nothing reached the studio.");
+    }
+
     // ---- Settings ----
 
     private string[] SettingLines() => new[]
@@ -1455,7 +1850,8 @@ public partial class MainWindow : Window
         $"Words shown: {(_settings.WordsShown ? "On" : "Off")}",
         $"Chat source: {(LiveMode ? "Live station" : "Stub")}",
         $"Announcements and schedule source: {(AppLiveMode ? "Live station" : "Stub")}",
-        $"Notifications: {(_settings.Notifications ? "On" : "Off")}"
+        $"Notifications: {(_settings.Notifications ? "On" : "Off")}",
+        $"Feedback and Message studio source: {(StudioLiveMode ? "Live station" : "Stub")}"
     };
 
     private void RefreshSettingsList()
@@ -1519,6 +1915,11 @@ public partial class MainWindow : Window
             case 5:
                 _settings.Notifications = !_settings.Notifications;
                 Announce(_settings.Notifications ? "On" : "Off");
+                break;
+            case 6:
+                _settings.FeedbackSource = StudioLiveMode ? "Stub" : "Live";
+                ApplyStudioModeLabels();
+                Announce(StudioLiveMode ? "Live station" : "Stub");
                 break;
         }
         SettingsStore.Save(_settings);
