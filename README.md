@@ -6,7 +6,7 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.3 — live host chat slice 1 (state and door, local stub).
+Version 0.1.4 — live host chat slice 2 (messages, local stub).
 
 ## The places
 
@@ -31,7 +31,8 @@ Version 0.1.3 — live host chat slice 1 (state and door, local stub).
   times.
 - **Listening Updates** — the Various Abilities Listening Updates
   page as a native readable screen, fetched from the website.
-- **Live Host Chat** — slice 1, state and door, against a local
+- **Live Host Chat** — slices 1–2, state, door, and messages,
+  against a local
   stub. The station chat service is not live yet, so the screen
   runs on plainly labeled test examples and nothing reaches the
   studio: chat state (closed, question with the host's prompt, or
@@ -42,8 +43,15 @@ Version 0.1.3 — live host chat slice 1 (state and door, local stub).
   accepted version remembered and re-presented only if it rises,
   and joining with a display name only, no account. A clearly
   labeled test button cycles example states and error codes for
-  Kenneth's NVDA check. No fake room and no messages yet; that
-  slice comes later. The screen still carries the station's
+  Kenneth's NVDA check. Messages (slice 2) run on the same stub:
+  the most recent 100 example messages on joining, quiet append
+  on the 5-second poll without speaking each line or moving the
+  person's place, F5 or a button to refresh with a quiet count,
+  removed messages taken out silently, and sending with a
+  client_message_id so a retry never doubles — a clearly labeled
+  test button retries the last send to prove it. Sent messages
+  are labeled test only and never pretend to reach the studio.
+  No fake room. The screen still carries the station's
   existing prayer request form, posting to the same endpoint the
   Connect page uses.
 - **Birthdays** — native form posting to the same endpoint the
@@ -78,8 +86,9 @@ Version 0.1.3 — live host chat slice 1 (state and door, local stub).
 
 ## Honest limits
 
-- Live host chat is not live; slice 1 runs on a local stub and
-  says so everywhere. Song requests wait for the request door.
+- Live host chat is not live; slices 1–2 run on a local stub
+  and say so everywhere. Song requests wait for the request
+  door (slice 3).
   Prayer requests use the existing Connect form endpoint
   meanwhile.
 - Live words/captions for the stream are not here yet; the app

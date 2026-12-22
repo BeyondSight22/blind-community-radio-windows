@@ -1,6 +1,6 @@
 namespace BlindCommunityRadio;
 
-// Live Host Chat, slice 1: state and door.
+// Live Host Chat, slices 1-2: state, door, and messages.
 //
 // The station chat service is not live yet. Everything here runs
 // against a LOCAL STUB that returns example responses in the filed
@@ -67,6 +67,21 @@ public static class ChatErrors
 
 public sealed record JoinResult(bool Joined, string? ErrorCode);
 
+public sealed record ChatMessage(
+    string Id, string? ClientMessageId, string Sender, string Text,
+    bool IsOwn = false)
+{
+    public override string ToString() => IsOwn
+        ? $"{Sender} (you, test only, not live): {Text}"
+        : $"{Sender}: {Text}";
+}
+
+public sealed record MessagesResult(
+    IReadOnlyList<ChatMessage> Messages, string? ErrorCode);
+
+public sealed record SendResult(
+    bool Sent, bool Duplicate, ChatMessage? Message, string? ErrorCode);
+
 public sealed class StubChatService
 {
     // Example responses covering every state and error code.
@@ -124,6 +139,130 @@ public sealed class StubChatService
             return Task.FromResult(new JoinResult(false, "room_closed"));
         }
         return Task.FromResult(new JoinResult(true, null));
+    }
+    // ---- Slice 2: messages (local stub, not live) ----
+
+    private readonly List<ChatMessage> _messages = new();
+    private readonly Dictionary<string, ChatMessage> _byClientId = new();
+    private int _messageStep;
+    private int _nextId = 1;
+
+    // A fresh opening each join. The stub seeds more than 100
+    // example messages so the most-recent-100 rule is exercised;
+    // GetMessagesAsync returns only the last 100.
+    public void ResetMessages(string displayName)
+    {
+        _messages.Clear();
+        _byClientId.Clear();
+        _messageStep = 0;
+        _nextId = 1;
+        for (var i = 1; i <= 97; i++)
+        {
+            Add("Example listener " + i,
+                "Test example message " + i + ". Not live.");
+        }
+        Add("Host (test example)",
+            "Welcome in. This is a test example room, not live.");
+        Add("Example listener Ruth",
+            "Glad to be here for the show. Test example only.");
+        Add("Example listener Samuel",
+            "That last song blessed me. Test example only.");
+        Add("Example listener Grace",
+            "Praying along from home. Test example only.");
+        Add("Host (test example)",
+            "Share when you are ready. Test example only.");
+        Add("Example listener Miriam",
+            "Thank you, host. Test example only.");
+        Add("Example listener Thomas",
+            "Listening with family tonight. Test example only.");
+        Add("Example listener Esther",
+            "Amen. Test example only.");
+    }
+
+    private ChatMessage Add(string sender, string text,
+        string? clientMessageId = null, bool isOwn = false)
+    {
+        var message = new ChatMessage(
+            "stub-" + _nextId++, clientMessageId, sender, text, isOwn);
+        _messages.Add(message);
+        if (clientMessageId is not null)
+        {
+            _byClientId[clientMessageId] = message;
+        }
+        return message;
+    }
+
+    private string? MessageError()
+    {
+        var state = Scenarios[_scenario].State;
+        if (state.ErrorCode is not null)
+        {
+            return state.ErrorCode;
+        }
+        return state.State == ChatRoomState.Closed ? "room_closed" : null;
+    }
+
+    // In the live shape this is one HTTPS GET polled every
+    // 5 seconds. Each stub fetch advances one example step:
+    // a message arrives, another arrives, one is removed
+    // silently, then the host speaks. Removal is never
+    // announced by the app; the message simply is gone.
+    public Task<MessagesResult> GetMessagesAsync()
+    {
+        var error = MessageError();
+        if (error is not null)
+        {
+            return Task.FromResult(new MessagesResult(
+                Array.Empty<ChatMessage>(), error));
+        }
+        _messageStep++;
+        switch (_messageStep)
+        {
+            case 2:
+                Add("Example listener Ruth",
+                    "A new test example message just arrived.");
+                break;
+            case 3:
+                Add("Example listener Samuel",
+                    "Another test example message, arriving quietly.");
+                break;
+            case 4:
+                var removed = _messages.FirstOrDefault(
+                    m => m.Text.StartsWith("Test example message 50."));
+                if (removed is not null)
+                {
+                    _messages.Remove(removed);
+                }
+                break;
+            case 5:
+                Add("Host (test example)",
+                    "Thank you for sharing, everyone. Test example only.");
+                break;
+        }
+        var recent = _messages.TakeLast(100).ToList();
+        return Task.FromResult(new MessagesResult(recent, null));
+    }
+
+    // Send carries a client_message_id so a retry after a
+    // dropped connection never doubles the message: the stub
+    // (and the live service) returns the first copy and marks
+    // the retry a duplicate.
+    public Task<SendResult> SendAsync(
+        string displayName, string text, string clientMessageId)
+    {
+        if (_byClientId.TryGetValue(clientMessageId, out var existing))
+        {
+            return Task.FromResult(
+                new SendResult(true, true, existing, null));
+        }
+        var error = MessageError();
+        if (error is not null)
+        {
+            return Task.FromResult(
+                new SendResult(false, false, null, error));
+        }
+        var message = Add(displayName, text, clientMessageId, isOwn: true);
+        return Task.FromResult(new SendResult(true, false, message, null));
     }
 }
 

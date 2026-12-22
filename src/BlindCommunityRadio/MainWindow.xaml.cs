@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -27,9 +28,10 @@ public partial class MainWindow : Window
     private bool _scheduleLoaded;
     private bool _updatesLoaded;
 
-    // Live Host Chat slice 1: local stub, not live. State is
-    // polled every 5 seconds while the chat place is open, and
-    // state changes are announced once.
+    // Live Host Chat slices 1-2: local stub, not live. State and
+    // messages are polled every 5 seconds while the chat place is
+    // open; state changes are announced once, messages append
+    // quietly without speaking each line or moving the place.
     private readonly StubChatService _chat = new();
     private readonly DispatcherTimer _chatTimer = new()
     {
@@ -37,6 +39,9 @@ public partial class MainWindow : Window
     };
     private ChatState? _chatState;
     private string? _joinedAs;
+    private readonly ObservableCollection<ChatMessage> _messages = new();
+    private string? _lastMessageError;
+    private (string Text, string ClientMessageId)? _lastSend;
 
     public MainWindow()
     {
@@ -58,6 +63,16 @@ public partial class MainWindow : Window
         SettingsList.PreviewKeyDown += SettingsList_PreviewKeyDown;
         GuidelinesList.ItemsSource = ChatGuidelines.Paragraphs;
         GuidelinesList.PreviewKeyDown += List_PreviewKeyDown;
+        MessagesList.ItemsSource = _messages;
+        MessagesList.PreviewKeyDown += List_PreviewKeyDown;
+        MessageBox.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                SendMessageButton_Click(MessageBox, new RoutedEventArgs());
+                e.Handled = true;
+            }
+        };
         DisplayNameBox.Text = _settings.ChatDisplayName;
         _chatTimer.Tick += async (_, _) => await PollChatAsync();
         RefreshSettingsList();
@@ -140,6 +155,12 @@ public partial class MainWindow : Window
                 FocusSelectedItem(PlacesList);
                 Announce($"Places. {Places[PlacesList.SelectedIndex]} selected.");
             }
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F5 && PlacesList.SelectedIndex == 4 &&
+                 _joinedAs is not null)
+        {
+            _ = RefreshMessagesAsync(manual: true);
             e.Handled = true;
         }
         else if (e.Key == Key.Escape && !PlacesList.IsKeyboardFocusWithin)
@@ -429,7 +450,7 @@ public partial class MainWindow : Window
     }
 
 
-    // ---- Live Host Chat (slice 1: state and door, local stub) ----
+    // ---- Live Host Chat (slices 1-2: state, door, messages; local stub) ----
 
     private async Task EnterChatAsync()
     {
@@ -454,13 +475,15 @@ public partial class MainWindow : Window
         {
             Announce($"Not live yet. {state.PlainWords} {state.RequestsWords}");
         }
+        if (_joinedAs is not null)
+        {
+            await RefreshMessagesAsync(manual: false);
+        }
     }
 
     private async void CycleStubButton_Click(object sender, RoutedEventArgs e)
     {
         _chat.CycleScenario();
-        _joinedAs = null;
-        UpdateJoinButton();
         await PollChatAsync(announce: true);
     }
 
@@ -497,8 +520,7 @@ public partial class MainWindow : Window
     {
         if (_joinedAs is not null)
         {
-            _joinedAs = null;
-            UpdateJoinButton();
+            LeaveChat();
             Announce("Left. Test only, not live.");
             return;
         }
@@ -530,8 +552,169 @@ public partial class MainWindow : Window
         }
         _joinedAs = name;
         UpdateJoinButton();
+        _chat.ResetMessages(name);
+        _messages.Clear();
+        _lastSend = null;
+        RetrySendButton.Visibility = Visibility.Collapsed;
+        MessagesPanel.Visibility = Visibility.Visible;
+        await RefreshMessagesAsync(manual: false);
         Announce($"Joined as {name}. Test only, not live. " +
-                 "Messages are not here yet; nothing reaches the studio.");
+                 $"{_messages.Count} example messages. " +
+                 "Nothing reaches the studio.");
+        if (_messages.Count > 0)
+        {
+            MessagesList.SelectedIndex = _messages.Count - 1;
+            FocusSelectedItem(MessagesList);
+        }
+    }
+
+    private void LeaveChat()
+    {
+        _joinedAs = null;
+        _messages.Clear();
+        _lastSend = null;
+        _lastMessageError = null;
+        MessagesPanel.Visibility = Visibility.Collapsed;
+        RetrySendButton.Visibility = Visibility.Collapsed;
+        UpdateJoinButton();
+    }
+
+    // Quiet append: new messages join the end of the list and
+    // removed ones leave silently. Selection and focus stay
+    // where the person put them; nothing is spoken per line.
+    // Manual refresh (F5 or the button) reports the count.
+    private async Task RefreshMessagesAsync(bool manual)
+    {
+        if (_joinedAs is null)
+        {
+            return;
+        }
+        var result = await _chat.GetMessagesAsync();
+        if (result.ErrorCode is not null)
+        {
+            // The state announcement already spoke this once;
+            // do not say the same error twice on a poll.
+            if (manual || (_lastMessageError != result.ErrorCode &&
+                           result.ErrorCode != _chatState?.ErrorCode &&
+                           result.ErrorCode != "room_closed"))
+            {
+                Announce(ChatErrors.PlainWords(result.ErrorCode));
+            }
+            _lastMessageError = result.ErrorCode;
+            if (result.ErrorCode == "session_expired")
+            {
+                LeaveChat();
+            }
+            return;
+        }
+        _lastMessageError = null;
+        var known = _messages.Select(m => m.Id).ToHashSet();
+        var incoming = result.Messages.Where(m => !known.Contains(m.Id)).ToList();
+        var keep = result.Messages.Select(m => m.Id).ToHashSet();
+        var selectedId = (MessagesList.SelectedItem as ChatMessage)?.Id;
+        var hadFocus = MessagesList.IsKeyboardFocusWithin;
+        for (var i = _messages.Count - 1; i >= 0; i--)
+        {
+            if (!keep.Contains(_messages[i].Id) &&
+                !_messages[i].IsOwn)
+            {
+                _messages.RemoveAt(i);
+            }
+        }
+        foreach (var message in incoming)
+        {
+            _messages.Add(message);
+        }
+        if (selectedId is not null)
+        {
+            var at = _messages.ToList().FindIndex(m => m.Id == selectedId);
+            if (at >= 0)
+            {
+                MessagesList.SelectedIndex = at;
+            }
+            else if (_messages.Count > 0)
+            {
+                // The selected message was removed silently;
+                // land on the nearest one without speaking.
+                MessagesList.SelectedIndex =
+                    Math.Min(MessagesList.SelectedIndex, _messages.Count - 1);
+                if (hadFocus)
+                {
+                    FocusSelectedItem(MessagesList);
+                }
+            }
+        }
+        if (manual)
+        {
+            Announce(incoming.Count == 0
+                ? $"No new messages. {_messages.Count} messages. Test only, not live."
+                : $"{incoming.Count} new. {_messages.Count} messages. Test only, not live.");
+        }
+    }
+
+    private async void RefreshMessagesButton_Click(object sender, RoutedEventArgs e) =>
+        await RefreshMessagesAsync(manual: true);
+
+    private async void SendMessageButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_joinedAs is null)
+        {
+            Announce("Join first. Test only, not live.");
+            return;
+        }
+        var text = MessageBox.Text.Trim();
+        if (text.Length == 0)
+        {
+            Announce("Type a message first.");
+            MessageBox.Focus();
+            return;
+        }
+        // One client_message_id per draft: a retry of the same
+        // draft reuses it, so the message never doubles.
+        var clientMessageId =
+            _lastSend is { } last && last.Text == text
+                ? last.ClientMessageId
+                : Guid.NewGuid().ToString("N");
+        await SendChatAsync(text, clientMessageId);
+    }
+
+    private async void RetrySendButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastSend is not { } last)
+        {
+            Announce("Nothing to retry. Test only, not live.");
+            return;
+        }
+        await SendChatAsync(last.Text, last.ClientMessageId);
+    }
+
+    private async Task SendChatAsync(string text, string clientMessageId)
+    {
+        var result = await _chat.SendAsync(_joinedAs!, text, clientMessageId);
+        if (!result.Sent)
+        {
+            _lastSend = (text, clientMessageId);
+            Announce(ChatErrors.PlainWords(result.ErrorCode ?? "unknown"));
+            if (result.ErrorCode == "session_expired")
+            {
+                LeaveChat();
+            }
+            return;
+        }
+        _lastSend = (text, clientMessageId);
+        RetrySendButton.Visibility = Visibility.Visible;
+        if (result.Duplicate)
+        {
+            Announce("Retry received. No double message. Test only, not live.");
+            return;
+        }
+        if (result.Message is not null &&
+            _messages.All(m => m.Id != result.Message.Id))
+        {
+            _messages.Add(result.Message);
+        }
+        MessageBox.Text = "";
+        Announce("Sent in this test only. Not live; nothing reached the studio.");
     }
 
     private void UpdateJoinButton()

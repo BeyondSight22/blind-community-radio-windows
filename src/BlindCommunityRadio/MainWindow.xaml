@@ -110,7 +110,7 @@
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
-                                   Text="Live host chat is not live yet. The studio side is still being built, so this screen runs on test examples only, plainly labeled, and nothing you do here reaches the studio. The chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer and song requests have their own switch, separate from chat, private by default and aired only when the sender says they may. Prayer always has the Connect door below." />
+                                   Text="Live host chat is not live yet. The studio side is still being built, so this screen runs on test examples only, plainly labeled, and nothing you do here reaches the studio, and messages here are test examples only. The chat is the host's to open during a live show, for a question to the listeners or a chill-and-chat time. Some shows carry no chat. Prayer and song requests have their own switch, separate from chat, private by default and aired only when the sender says they may. Prayer always has the Connect door below." />
                         <TextBlock x:Name="ChatStateText" TextWrapping="Wrap" Margin="0,0,0,4"
                                    Text="Not live yet. Test example: chat is closed."
                                    AutomationProperties.Name="Chat state, not live yet" />
@@ -144,6 +144,30 @@
                                 AutomationProperties.Name="Join chat, test only, not live"
                                 HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
                                 Click="JoinChatButton_Click" />
+                        <StackPanel x:Name="MessagesPanel" Visibility="Collapsed">
+                            <TextBlock Text="Messages (test examples, not live)" FontSize="14" Margin="0,0,0,8" />
+                            <ListBox x:Name="MessagesList" Height="180" Margin="0,0,0,8"
+                                     AutomationProperties.Name="Chat messages, test examples, not live" />
+                            <Button x:Name="RefreshMessagesButton"
+                                    Content="Refresh messages (F5, test only, not live)"
+                                    AutomationProperties.Name="Refresh messages, F5, test only, not live"
+                                    HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                    Click="RefreshMessagesButton_Click" />
+                            <TextBlock Text="Your message (test only, not live; nothing reaches the studio)" TextWrapping="Wrap" />
+                            <TextBox x:Name="MessageBox" Margin="0,0,0,8"
+                                     AutomationProperties.Name="Your message, test only, not live" />
+                            <Button x:Name="SendMessageButton"
+                                    Content="Send message (test only, not live)"
+                                    AutomationProperties.Name="Send message, test only, not live"
+                                    HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                    Click="SendMessageButton_Click" />
+                            <Button x:Name="RetrySendButton"
+                                    Content="Test only, not live: retry last send"
+                                    AutomationProperties.Name="Test only, not live, retry last send"
+                                    HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                    Visibility="Collapsed"
+                                    Click="RetrySendButton_Click" />
+                        </StackPanel>
                         <TextBlock Text="Send a prayer request" FontSize="14" Margin="0,0,0,8" />
                         <TextBlock Text="Your name (optional — you may stay anonymous)" />
                         <TextBox x:Name="PrayerNameBox" Margin="0,0,0,8"
