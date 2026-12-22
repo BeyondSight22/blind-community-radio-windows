@@ -6,16 +6,17 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.8 — slice 1 shape and words: sections in a menu
-(never places), Radio and Podcasts (Radio holds All Abilities
-Gospel; Podcasts holds Ability Corner; Live Host Chat lives
-under Radio and Podcasts), Prayer Requests as its own section
-(test request form distinguished from the real Connect form),
-one play/stop toggle on every player, balance step explained
-in words with no immersive rest note, and Listening Updates
-fetched from the same website source with retries and plain
-failure words, never blank. Installer verified to add Start
-Menu and Desktop shortcuts.
+Version 0.1.9 — slice 2 seasons and summaries: Ability Corner
+comes from the podcast feed (feed.xml), the one source for
+seasons, episode summaries, audio, and duration. Podcasts,
+then Ability Corner, then choose a season (derived from the
+feed, never hard-coded), then that season's episodes. Every
+episode's feed description is shown labeled Summary in the
+readable text box. Captions and transcript names derive from
+the episode link. Gospel under Radio is unchanged. Slice 1
+shape stands: sections, Prayer Requests its own section, one
+play/stop toggle, balance step in words, Listening Updates
+never blank, installer Start Menu and Desktop shortcuts.
 
 ## The sections
 
@@ -27,11 +28,11 @@ Menu and Desktop shortcuts.
   20 seconds; an empty title shows resting words, and a failed
   check keeps the last true title.
 - **Radio and Podcasts** — Radio: All Abilities Gospel
-  broadcasts. Podcasts: Ability Corner episodes. read from the station's show pages, each with audio,
-  captions, and full written words. A summary appears on an
-  episode only when one exists in the podcast feed
-  (feed.xml) — currently only a hand-written summary counts;
-  short feed descriptions are not shown as summaries. Old-time
+  broadcasts from the Broadcasts page. Podcasts: Ability
+  Corner, then a season chosen from the seasons present in
+  the podcast feed (feed.xml), then that season's episodes,
+  each with audio, duration, captions, full written words,
+  and its feed description shown labeled Summary. Old-time
   radio joins here episode by episode as the words are
   transcribed; none is listed yet.
 - **Schedule** — the station's standing shape exactly as the
