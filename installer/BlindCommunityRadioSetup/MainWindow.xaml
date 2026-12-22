@@ -20,7 +20,7 @@
                FontSize="26"
                FontWeight="Bold"
                TextWrapping="Wrap"
-               AutomationProperties.Name="Welcome to Blind Community Radio Setup, version 0.1.11" />
+               AutomationProperties.Name="Welcome to Blind Community Radio Setup, version 0.1.12" />
     <TextBlock x:Name="StepText"
                Grid.Row="1"
                Margin="0,8,0,0"
