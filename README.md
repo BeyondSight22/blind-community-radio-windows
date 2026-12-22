@@ -6,7 +6,20 @@ website in a shell. Built under Nasko's ruling of December 21,
 the record, and Kenneth's NVDA pass settles the shapes before any
 wider word. No account, no sign-in; listening asks for nothing.
 
-Version 0.1.11 — slice 4 Feedback and Message studio: two new
+Version 0.1.12 — slice 5 chat placement: Live Host Chat no
+longer stands loose under Radio and Podcasts. The road is
+Radio and Podcasts, then Shows, then the All Abilities Gospel
+program, then Live Host Chat inside that program, its item
+naming its state plainly (closed until the host opens it,
+open only when the host has opened it). Shows holds the
+programs, All Abilities Gospel and Ability Corner; Gospel
+broadcasts stay reachable both under Radio and inside the
+Gospel program, and Ability Corner seasons both under
+Podcasts and under Shows. Back and Escape return one level:
+chat to the Gospel program, program to Shows, Shows to Radio
+and Podcasts. Placement and labels only; the chat shape and
+stub-to-live switch are unchanged, and Prayer Requests keeps
+its own top section. Slice 4 stands: Feedback and Message studio: two new
 sections, voice, typing, and AAC words carrying the same weight,
 text or a voice recording (or both) complete, Message studio
 always open for comments and shoutouts. Recording is first-class
@@ -61,9 +74,11 @@ never blank, installer Start Menu and Desktop shortcuts.
   Corner, then a season chosen from the seasons present in
   the podcast feed (feed.xml), then that season's episodes,
   each with audio, duration, captions, full written words,
-  and its feed description shown labeled Summary. Old-time
-  radio joins here episode by episode as the words are
-  transcribed; none is listed yet.
+  and its feed description shown labeled Summary. Shows: the
+  programs, All Abilities Gospel (its Broadcasts, and Live
+  Host Chat inside the program) and Ability Corner (its
+  seasons). Old-time radio joins here episode by episode as
+  the words are transcribed; none is listed yet.
 - **Announcements** — station announcements, readable list
   with full words below, new ones notified once.
 - **Schedule** — upcoming shows in local time, then the
@@ -72,7 +87,7 @@ never blank, installer Start Menu and Desktop shortcuts.
   Bristol is building the schedule. No invented times.
 - **Listening Updates** — the Various Abilities Listening Updates
   page as a native readable screen, fetched from the website.
-- **Live Host Chat** (under Radio and Podcasts) — slices 1–3, state, door, messages, and
+- **Live Host Chat** (inside All Abilities Gospel, under Shows) — slices 1–3, state, door, messages, and
   requests, plus the stub-to-live switch (v0.1.6). Settings
   carries one Chat source setting, Stub (the default) or Live
   station, and an editable live base address (default
