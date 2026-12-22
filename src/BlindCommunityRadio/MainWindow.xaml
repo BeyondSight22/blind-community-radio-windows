@@ -291,6 +291,137 @@
                 </ScrollViewer>
             </Grid>
 
+
+            <!-- Feedback -->
+            <Grid x:Name="FeedbackPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Feedback" FontSize="16" Margin="0,0,0,8"
+                           AutomationProperties.Name="Feedback" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="FeedbackIntro" TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="Tell the station what you would like. Type it, record your voice, or use your AAC device's words; each carries the same weight, and words, voice, or both together are complete. Test examples only, not live; nothing here reaches the studio yet. F2 records or stops, F3 plays the recording, F4 says how much recording time is left." />
+                        <Button x:Name="FeedbackCycleButton"
+                                Content="Test only, not live: next example"
+                                AutomationProperties.Name="Test only, not live, next Feedback example"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Click="CycleStudioButton_Click" />
+                        <TextBlock Text="Your name (optional)" />
+                        <TextBox x:Name="FeedbackNameBox" Margin="0,0,0,8"
+                                 AutomationProperties.Name="Your name, optional" />
+                        <TextBlock Text="How the studio can reach you (optional)" />
+                        <TextBox x:Name="FeedbackContactBox" Margin="0,0,0,8"
+                                 AutomationProperties.Name="How the studio can reach you, optional" />
+                        <TextBlock x:Name="FeedbackTextLabel" Text="Your feedback in words (test only, not live)" TextWrapping="Wrap" />
+                        <TextBox x:Name="FeedbackTextBox" Height="80" Margin="0,0,0,8"
+                                 AcceptsReturn="True" TextWrapping="Wrap"
+                                 AutomationProperties.Name="Your feedback in words (test only, not live)" />
+                        <TextBlock x:Name="FeedbackRecordingStatus" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="No voice recording yet. Recording can be up to 5 minutes."
+                                   AutomationProperties.Name="Voice recording status" />
+                        <Button x:Name="FeedbackRecordButton"
+                                Content="Record your voice (F2)"
+                                AutomationProperties.Name="Record your voice, F2"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="RecordButton_Click" />
+                        <Button x:Name="FeedbackPlayRecordingButton"
+                                Content="Play the recording (F3)"
+                                AutomationProperties.Name="Play the recording, F3"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="PlayRecordingButton_Click" />
+                        <Button x:Name="FeedbackDeleteRecordingButton"
+                                Content="Delete the recording"
+                                AutomationProperties.Name="Delete the recording"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="DeleteRecordingButton_Click" />
+                        <Button x:Name="FeedbackTimeLeftButton"
+                                Content="How much recording time is left (F4)"
+                                AutomationProperties.Name="How much recording time is left, F4"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Click="TimeLeftButton_Click" />
+                        <Button x:Name="FeedbackSendButton"
+                                Content="Send (test only, not live)"
+                                AutomationProperties.Name="Send Feedback, test only, not live"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="SendStudioButton_Click" />
+                        <Button x:Name="FeedbackRetryButton"
+                                Content="Test only, not live: retry last send"
+                                AutomationProperties.Name="Test only, not live, retry last Feedback send"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Visibility="Collapsed"
+                                Click="RetryStudioButton_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- Message studio -->
+            <Grid x:Name="MessageStudioPanel" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Message studio" FontSize="16" Margin="0,0,0,8"
+                           AutomationProperties.Name="Message studio" />
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock x:Name="MessageStudioIntro" TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="Message studio is always open: comments and shoutouts for the studio, any time. Type it, record your voice, or use your AAC device's words; each carries the same weight, and words, voice, or both together are complete. Test examples only, not live; nothing here reaches the studio yet. F2 records or stops, F3 plays the recording, F4 says how much recording time is left." />
+                        <Button x:Name="MessageStudioCycleButton"
+                                Content="Test only, not live: next example"
+                                AutomationProperties.Name="Test only, not live, next Message studio example"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Click="CycleStudioButton_Click" />
+                        <TextBlock Text="Your name (optional)" />
+                        <TextBox x:Name="MessageStudioNameBox" Margin="0,0,0,8"
+                                 AutomationProperties.Name="Your name, optional" />
+                        <TextBlock Text="How the studio can reach you (optional)" />
+                        <TextBox x:Name="MessageStudioContactBox" Margin="0,0,0,8"
+                                 AutomationProperties.Name="How the studio can reach you, optional" />
+                        <TextBlock x:Name="MessageStudioTextLabel" Text="Your comment or shoutout in words (test only, not live)" TextWrapping="Wrap" />
+                        <TextBox x:Name="MessageStudioTextBox" Height="80" Margin="0,0,0,8"
+                                 AcceptsReturn="True" TextWrapping="Wrap"
+                                 AutomationProperties.Name="Your comment or shoutout in words (test only, not live)" />
+                        <TextBlock x:Name="MessageStudioRecordingStatus" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="No voice recording yet. Recording can be up to 5 minutes."
+                                   AutomationProperties.Name="Voice recording status" />
+                        <Button x:Name="MessageStudioRecordButton"
+                                Content="Record your voice (F2)"
+                                AutomationProperties.Name="Record your voice, F2"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="RecordButton_Click" />
+                        <Button x:Name="MessageStudioPlayRecordingButton"
+                                Content="Play the recording (F3)"
+                                AutomationProperties.Name="Play the recording, F3"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="PlayRecordingButton_Click" />
+                        <Button x:Name="MessageStudioDeleteRecordingButton"
+                                Content="Delete the recording"
+                                AutomationProperties.Name="Delete the recording"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="DeleteRecordingButton_Click" />
+                        <Button x:Name="MessageStudioTimeLeftButton"
+                                Content="How much recording time is left (F4)"
+                                AutomationProperties.Name="How much recording time is left, F4"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Click="TimeLeftButton_Click" />
+                        <Button x:Name="MessageStudioSendButton"
+                                Content="Send (test only, not live)"
+                                AutomationProperties.Name="Send Message studio, test only, not live"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,8"
+                                Click="SendStudioButton_Click" />
+                        <Button x:Name="MessageStudioRetryButton"
+                                Content="Test only, not live: retry last send"
+                                AutomationProperties.Name="Test only, not live, retry last Message studio send"
+                                HorizontalAlignment="Left" Padding="16,8" Margin="0,0,0,12"
+                                Visibility="Collapsed"
+                                Click="RetryStudioButton_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
             <!-- Birthdays -->
             <Grid x:Name="BirthdaysPanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>
